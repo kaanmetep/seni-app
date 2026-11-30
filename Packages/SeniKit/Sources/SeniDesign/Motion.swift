@@ -46,7 +46,7 @@ public struct Entrance: Sendable {
     /// and felt sluggish).
     public static let standard = Entrance(duration: 1.0, distance: 12, blur: 5, stagger: Motion.stagger)
 
-    /// Something large coming up from below (the phone on "İşte köşeniz."): slower, travels further.
+    /// Something large coming up from below (the phone on the preview): slower, travels further.
     public static let phone = Entrance(duration: 1.4, distance: 70, blur: 4, stagger: Motion.stagger)
 }
 

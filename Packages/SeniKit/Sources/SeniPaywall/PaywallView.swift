@@ -10,7 +10,7 @@ import UserNotifications
 /// Used as an onboarding step and as the lock when a corner's subscription has lapsed.
 public struct PaywallView: View {
     public enum Mode: Equatable {
-        /// After "İşte köşeniz.", before sign-up.
+        /// After the preview, before sign-up.
         case onboarding
         /// The corner exists but nobody's subscription is active.
         case locked

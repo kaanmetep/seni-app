@@ -52,7 +52,7 @@ struct CornerProvider: TimelineProvider {
 /// The heart on the medium widget: sends "özledim" / "dürt" / "herkesi çağır" without opening the app.
 struct SendNudgeIntent: AppIntent {
     static let title: LocalizedStringResource = "Özledim gönder"
-    static let description = IntentDescription("Köşendekilere tek dokunuşla haber verir.")
+    static let description = IntentDescription("Sevdiklerine tek dokunuşla haber verir.")
 
     func perform() async throws -> some IntentResult {
         guard let snap = SnapshotCache.load() else { return .result() }
@@ -91,7 +91,7 @@ private struct OpenAppHint: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Wordmark(size: 18)
-            Text("Köşeni görmek için uygulamayı aç.")
+            Text("Görmek için uygulamayı bir kez aç.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Palette.mute)
         }
@@ -210,10 +210,10 @@ struct StatusWidgetView: View {
         switch n.kind {
         case "miss": verb = String(localized: "seni özledi")
         case "poke": verb = String(localized: "dürttü")
-        case "beat": verb = String(localized: "kalbini gönderdi")
+        case "beat": verb = String(localized: "kalp atışını gönderdi")
         default: verb = String(localized: "çağırıyor")
         }
-        return "\(name) \(verb) · \(ago(n.at, now: entry.date))"
+        return "\(name.split(separator: " ").first.map(String.init) ?? name) \(verb) · \(ago(n.at, now: entry.date))"
     }
 
     private func rectangular(_ snap: CornerSnapshot) -> some View {

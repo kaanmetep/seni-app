@@ -7,7 +7,7 @@ enum OnboardingStep: Int, CaseIterable {
     case hero       // the line that lands, tailored to the choice
     case trackers   // "Neyi sayalım?"
     case about      // names + since when
-    case preview    // "İşte köşeniz."
+    case preview    // the preview
     case paywall    // hard paywall (3-day trial), injected by the app
     case save       // Sign in with Apple → the corner is created on the server
     case invite     // send the key to the other person

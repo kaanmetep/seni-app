@@ -19,7 +19,7 @@ public enum Typography {
 
     nonisolated(unsafe) private static var registered = false
 
-    /// Big screen titles ("Kiminle?", "İşte köşeniz."). 58pt by default.
+    /// Big screen titles ("Kiminle?", the preview). 58pt by default.
     public static func display(_ size: CGFloat = 58) -> Font {
         .custom("LibreCaslonText-Bold", fixedSize: size)
     }

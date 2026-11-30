@@ -29,3 +29,5 @@ Secrets.xcconfig
 .claude/settings.local.json
 .idea/
 .vscode/
+# Local secrets (Supabase keys, APNs .p8)
+Secrets/

@@ -14,13 +14,14 @@ public struct LightMotes: View {
         let sway: CGFloat
     }
 
+    // lower right, away from the words: they drift up and fade before reaching the choices
     private static let motes: [Mote] = [
-        Mote(x: 0.08, speed: 0.018, phase: 0.0, size: 1.8, sway: 10),
-        Mote(x: 0.22, speed: 0.013, phase: 2.7, size: 1.3, sway: 14),
-        Mote(x: 0.37, speed: 0.021, phase: 5.1, size: 1.1, sway: 8),
-        Mote(x: 0.15, speed: 0.016, phase: 7.9, size: 2.2, sway: 12),
-        Mote(x: 0.55, speed: 0.012, phase: 3.6, size: 1.4, sway: 16),
-        Mote(x: 0.30, speed: 0.024, phase: 9.4, size: 1.6, sway: 9),
+        Mote(x: 0.62, speed: 0.012, phase: 0.0, size: 1.8, sway: 10),
+        Mote(x: 0.74, speed: 0.009, phase: 2.7, size: 1.3, sway: 12),
+        Mote(x: 0.88, speed: 0.014, phase: 5.1, size: 1.1, sway: 8),
+        Mote(x: 0.69, speed: 0.011, phase: 7.9, size: 2.2, sway: 11),
+        Mote(x: 0.93, speed: 0.008, phase: 3.6, size: 1.4, sway: 9),
+        Mote(x: 0.81, speed: 0.016, phase: 9.4, size: 1.6, sway: 9),
     ]
 
     public init() {}
@@ -32,7 +33,7 @@ public struct LightMotes: View {
             TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
                 let t = timeline.date.timeIntervalSinceReferenceDate
                 Canvas { ctx, size in
-                    let rise = size.height * 0.55   // they live in the lower part, where the light is
+                    let rise = size.height * 0.3    // only the bottom third: they never reach the choices
                     for mote in Self.motes {
                         let travel = Double(rise / size.height) / Double(mote.speed)   // seconds per climb
                         let life = ((t + mote.phase * travel / 10).truncatingRemainder(dividingBy: travel)) / travel

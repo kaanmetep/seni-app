@@ -59,6 +59,6 @@ No third-party analytics, no ads, no tracking.
 ## Review notes (paste into App Review Information)
 seni is a home-screen widget app for couples/friends. Sign in with Apple, then subscribe (3-day free trial,
 sandbox). To see a full corner without a second device: after creating a corner, the invite key is shown;
-a second Apple ID can join with "Davetim var" on the first screen. Location and Motion are optional
+a second Apple ID can join with "Davet kodum var" on the first screen. Location and Motion are optional
 (Settings › Otomatik durum) and only used to show "Evde / Yolda" and the distance in km; exact coordinates
 are never shown to anyone. Account deletion: Ayarlar › Hesabımı sil.

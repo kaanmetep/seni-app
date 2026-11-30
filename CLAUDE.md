@@ -58,7 +58,7 @@ Packages/SeniKit/                Everything else, as a local Swift package with 
     OnboardingCopy.swift         All kind/name-dependent sentences.
     StepScaffold.swift           Shared layout: top bar, content, bottom row (note + forward button).
     Steps/                       One file per screen: Who, Hero, Trackers, About, Preview, (paywall injected), Save, Invite, SignInSheet.
-    JoinFlow.swift               "Davetim var": key → "Kaan seni bekliyor." → name → Apple → joined.
+    JoinFlow.swift               "Davet kodum var": key → "Kaan seni bekliyor." → name → Apple → joined.
     AppleSignIn.swift            Sign in with Apple button + nonce; DEBUG `-seniTestUser email pw` uses a test account.
   Tests/SeniCoreTests/           Unit tests for SeniCore (PresenceTests = resolver rules, alarm times).
 scripts/                         generate.sh, run-sim.sh, run-device.sh, test.sh, make-icons.sh (all 3 icons from the mark geometry)

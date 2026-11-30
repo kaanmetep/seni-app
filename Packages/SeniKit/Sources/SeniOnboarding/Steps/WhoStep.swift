@@ -63,7 +63,7 @@ struct WhoStep: View {
             }
         } aside: {
             HStack(spacing: 18) {
-                TextAction("Davetim var") {
+                TextAction("Davet kodum var") {
                     withAnimation(Motion.ease(0.5)) { model.isJoining = true }
                 }
                 TextAction("Hesabım var") { isSignInPending = true }

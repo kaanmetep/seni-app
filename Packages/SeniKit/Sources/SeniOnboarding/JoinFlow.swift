@@ -3,7 +3,7 @@ import SeniCore
 import SeniDesign
 import SwiftUI
 
-/// "Davetim var": the invited person's short way in. No paywall here: the corner's
+/// "Davet kodum var": the invited person's short way in. No paywall here: the corner's
 /// subscription covers them.
 ///   1. the key ("Anahtarını yaz.")
 ///   2. who is waiting ("Kaan seni bekliyor."), their name, Sign in with Apple → joined.

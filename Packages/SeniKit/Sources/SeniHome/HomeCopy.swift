@@ -88,7 +88,7 @@ enum HomeCopy {
     }
 
     static func shareMessage(_ s: CornerSnapshot) -> String {
-        String(localized: "seni'de bize bir köşe açtım. Uygulamayı indir, \"Davetim var\"a dokun ve şu anahtarı yaz: \(InviteCode.display(s.inviteCode))")
+        String(localized: "seni'de bize bir köşe açtım. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu kodu yaz: \(InviteCode.display(s.inviteCode))")
     }
 
     static func inviteURL(_ s: CornerSnapshot) -> URL { URL(string: "https://getseni.app/j/\(s.inviteCode)")! }

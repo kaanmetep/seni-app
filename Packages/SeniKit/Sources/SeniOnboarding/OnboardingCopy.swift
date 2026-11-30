@@ -163,7 +163,7 @@ struct OnboardingCopy {
     }
 
     func shareMessage(_ code: String) -> String {
-        String(localized: "seni'de bize bir köşe açtım. Uygulamayı indir, \"Davetim var\"a dokun ve şu anahtarı yaz: \(InviteCode.display(code))")
+        String(localized: "seni'de bize bir köşe açtım. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu kodu yaz: \(InviteCode.display(code))")
     }
 
     func inviteURL(_ code: String) -> URL {

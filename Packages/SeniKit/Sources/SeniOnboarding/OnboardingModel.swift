@@ -54,7 +54,7 @@ public final class OnboardingModel {
     var errorText: String?
     /// The real invite code, once the corner exists on the server.
     var inviteCode: String?
-    /// The "Davetim var" flow is on screen instead of the steps.
+    /// The "Davet kodum var" flow is on screen instead of the steps.
     var isJoining = false
     /// A key that arrived through a link (seni://j/KEY), to prefill the join screen.
     var pendingJoinCode: String?

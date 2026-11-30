@@ -27,6 +27,8 @@ struct SettingsView: View {
     @State private var confirmSignOut = false
     @State private var focusHelp = false
     @State private var iconDone = false
+    @State private var pickingAlarm = false
+    @AppStorage("seni.wakeAlarm") private var wakeAlarm: Double = 0   // seconds since midnight, 0 = off
     @Environment(\.dismiss) private var dismiss
 
     private var snap: CornerSnapshot? { model.snapshot }
@@ -72,6 +74,9 @@ struct SettingsView: View {
                     }
                     row("Hareket (yolda)", value: motionValue) { presence.enableMotion() }
                     row("Uyku ve iş odağı", value: String(localized: "Nasıl?")) { focusHelp = true }
+                    if #available(iOS 26.0, *) {
+                        row("Uyandırma alarmı", value: alarmValue) { pickingAlarm = true }
+                    }
                     toggleRow("Mesafeyi paylaş", isOn: $shareDistance,
                               note: "Karşı taraf sadece aranızdaki km'yi görür, konumunu asla.")
                     toggleRow("Adımlarını paylaş", isOn: $shareSteps, note: "Bugünkü adım sayın sayaçta görünür.")
@@ -142,6 +147,9 @@ struct SettingsView: View {
                 Task { await model.setSince(date) }
             }
         }
+        .sheet(isPresented: $pickingAlarm) {
+            AlarmSheet(seconds: wakeAlarm, tint: model.kind.tint.bloom.color) { seconds in wakeAlarm = seconds }
+        }
         .sheet(isPresented: $editingTrackers) {
             if let snap { TrackerEditor(snapshot: snap) { list in Task { await model.setTrackers(list) } } }
         }
@@ -170,6 +178,12 @@ struct SettingsView: View {
     private var sinceTitle: LocalizedStringKey { "Ne zamandan beri" }
 
     private var leaveTitle: LocalizedStringKey { snap?.kind == .crew ? "Gruptan çık" : "Köşeden çık" }
+
+    private var alarmValue: String {
+        guard wakeAlarm > 0 else { return String(localized: "Kapalı") }
+        let h = Int(wakeAlarm) / 3600, m = (Int(wakeAlarm) % 3600) / 60
+        return String(format: "%02d:%02d", h, m)
+    }
 
     private var motionValue: String {
         switch presence.motionAccess {
@@ -246,6 +260,77 @@ struct SettingsView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+    }
+}
+
+/// The wake-up alarm, set inside seni (AlarmKit): rings like the Clock app and lets the corner see
+/// "alarmına 7 dk var". Every day at the chosen time.
+private struct AlarmSheet: View {
+    let seconds: Double
+    let tint: Color
+    let onChange: (Double) -> Void
+    @State private var time: Date
+    @State private var error: String?
+    @Environment(\.dismiss) private var dismiss
+
+    init(seconds: Double, tint: Color, onChange: @escaping (Double) -> Void) {
+        self.seconds = seconds
+        self.tint = tint
+        self.onChange = onChange
+        let start = Calendar.current.startOfDay(for: Date())
+        _time = State(initialValue: seconds > 0 ? start.addingTimeInterval(seconds) : start.addingTimeInterval(8 * 3600))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                if seconds > 0 {
+                    Button("Kapat") { Task { await apply(nil) } }.foregroundStyle(Palette.mute)
+                }
+                Spacer()
+                Text("Uyandırma alarmı").font(Typography.serif(17)).foregroundStyle(Palette.ink)
+                Spacer()
+                Button("Kur") { Task { await apply(time) } }
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Palette.ink)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 18)
+            DatePicker("", selection: $time, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .environment(\.locale, Locale(identifier: "tr_TR"))
+            Text(verbatim: error ?? String(localized: "Her gün çalar. Uyurken köşendekiler \"alarmına 7 dk var\" görür."))
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.mute)
+                .padding(.horizontal, 24)
+        }
+        .presentationDetents([.height(340)])
+        .presentationBackground(Palette.surface)
+        .preferredColorScheme(.dark)
+    }
+
+    private func apply(_ date: Date?) async {
+        guard #available(iOS 26.0, *) else { return }
+        let service = WakeAlarmService.shared
+        service.cancelAll()
+        guard let date else {
+            onChange(0)
+            dismiss()
+            return
+        }
+        guard await service.requestAuthorization() else {
+            error = String(localized: "Alarm izni verilmedi. Ayarlar'dan açabilirsin.")
+            return
+        }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        do {
+            _ = try await service.schedule(hour: c.hour ?? 8, minute: c.minute ?? 0, tint: tint)
+            onChange(Double((c.hour ?? 8) * 3600 + (c.minute ?? 0) * 60))
+            dismiss()
+        } catch {
+            self.error = String(localized: "Alarm kurulamadı. Tekrar dener misin?")
+        }
     }
 }
 

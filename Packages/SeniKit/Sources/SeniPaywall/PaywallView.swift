@@ -38,44 +38,24 @@ public struct PaywallView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(spacing: 0) {
             topBar
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ThreadMark(kind.figure, delay: 0.15, duration: 1.6, width: 3.4)
-                        .frame(height: 104)
-                        .padding(.horizontal, -28)
-                        .rise(0)
-                    Text(title)
-                        .displayStyle(44)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 6)
-                        .rise(1)
-                    Text(subtitle)
-                        .font(Typography.body)
-                        .foregroundStyle(Palette.mute)
-                        .padding(.top, 10)
-                        .rise(2)
-                    if subs.isTrialEligible {
-                        TrialThread()
-                            .padding(.top, 28)
-                            .rise(3)
-                    } else {
-                        perks
-                            .padding(.top, 28)
-                            .rise(3)
-                    }
-                    plans
-                        .padding(.top, 26)
-                        .rise(4)
-                }
-                .padding(.bottom, 12)
+            header
+                .padding(.top, 14)
+            Spacer(minLength: 18)
+            plans
+                .rise(2)
+            if subs.isTrialEligible {
+                TrialLine()
+                    .padding(.top, 34)
+                    .rise(3)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            Spacer(minLength: 18)
             footer
-                .rise(5)
+                .rise(4)
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 24)
+        .background { light.ignoresSafeArea() }
         .task { await subs.loadProducts() }
         .onChange(of: subs.isSubscribed) { _, now in if now { onUnlocked() } }
     }
@@ -84,20 +64,30 @@ public struct PaywallView: View {
 
     private var title: LocalizedStringKey {
         switch mode {
-        case .onboarding: "Köşeniz\nhazır."
+        case .onboarding: "Köşeniz hazır."
         case .locked: "Köşeniz sizi\nbekliyor."
         }
     }
 
     private var subtitle: LocalizedStringKey {
         switch kind {
-        case .love: "Tek abonelik, ikinizi de kapsar."
-        case .bff: "Tek abonelik, ikinizi de kapsar."
+        case .love, .bff: "Tek abonelik, ikinizi de kapsar."
         case .crew: "Tek abonelik, bütün grubu kapsar."
         }
     }
 
     // MARK: Pieces
+
+    /// A wide, soft pool of warm light in the middle of the screen, so the page reads lit, not black.
+    private var light: some View {
+        ZStack {
+            RadialGradient(colors: [Palette.lamp.opacity(0.10), .clear], center: UnitPoint(x: 0.5, y: 0.42),
+                           startRadius: 0, endRadius: 420)
+            RadialGradient(colors: [tint.glow.color.opacity(0.16), .clear], center: UnitPoint(x: 0.5, y: 0.5),
+                           startRadius: 0, endRadius: 300)
+        }
+        .allowsHitTesting(false)
+    }
 
     private var topBar: some View {
         HStack {
@@ -118,124 +108,155 @@ public struct PaywallView: View {
         .frame(height: 40)
     }
 
-    /// For people who already used their trial: what they get, as a quiet list.
-    private var perks: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ForEach(["Canlı durum ve widget'lar", "Otomatik evde / yolda / uyuyor", "Sınırsız sayaç ve özledim dokunuşu"], id: \.self) { line in
-                HStack(spacing: 12) {
-                    Circle().fill(tint.mark.color).frame(width: 5, height: 5)
-                        .shadow(color: tint.glow.color, radius: 4)
-                    Text(LocalizedStringKey(line)).font(Typography.body).foregroundStyle(Palette.ink.opacity(0.9))
-                }
-            }
+    private var header: some View {
+        VStack(spacing: 10) {
+            Text(title)
+                .displayStyle(38)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(subtitle)
+                .font(Typography.body)
+                .foregroundStyle(Palette.ink.opacity(0.62))
+                .multilineTextAlignment(.center)
         }
+        .frame(maxWidth: .infinity)
+        .rise(1)
     }
 
+    /// Two plans side by side, a hairline between them; the chosen one sits in a pool of light
+    /// that glides across when the choice changes. No boxes.
     private var plans: some View {
-        VStack(spacing: 0) {
-            planRow(.yearly)
-            planRow(.monthly)
-            Hairline()
+        HStack(spacing: 0) {
+            planColumn(.yearly)
+            Rectangle().fill(Palette.hairline).frame(width: 1).padding(.vertical, 18)
+            planColumn(.monthly)
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .background {
+            GeometryReader { geo in
+                Ellipse()
+                    .fill(RadialGradient(colors: [tint.glow.color.opacity(0.22), tint.glow.color.opacity(0)],
+                                         center: .center, startRadius: 0, endRadius: geo.size.width * 0.3))
+                    .frame(width: geo.size.width * 0.62, height: geo.size.height * 1.25)
+                    .position(x: geo.size.width * (plan == .yearly ? 0.25 : 0.75), y: geo.size.height / 2)
+                    .blur(radius: 8)
+            }
+            .allowsHitTesting(false)
+        }
+        .animation(Motion.ease(0.55), value: plan)
     }
 
-    private func planRow(_ option: Subscriptions.Plan) -> some View {
+    private func planColumn(_ option: Subscriptions.Plan) -> some View {
         let isOn = plan == option
         return Button {
-            withAnimation(Motion.ease(0.4)) { plan = option }
+            withAnimation(Motion.ease(0.45)) { plan = option }
         } label: {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(option == .yearly ? "Yıllık" : "Aylık")
-                            .font(Typography.serif(24))
-                            .tracking(-0.3)
-                            .foregroundStyle(Palette.ink)
-                        if option == .yearly, let saving = subs.yearlySavingPercent(), saving > 0 {
-                            Text(verbatim: "%\(saving) daha az")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(tint.mark.color)
-                                .shadow(color: tint.glow.color.opacity(0.6), radius: 5)
-                        }
+            VStack(spacing: 0) {
+                Group {
+                    if option == .yearly, let saving = subs.yearlySavingPercent(), saving > 0 {
+                        Text(verbatim: "%\(saving) daha az")
+                            .foregroundStyle(tint.mark.color)
+                            .shadow(color: tint.glow.color.opacity(0.6), radius: 5)
+                    } else {
+                        Text(verbatim: " ")
                     }
-                    Text(verbatim: detail(option))
-                        .font(.system(size: 13))
-                        .foregroundStyle(Palette.mute)
                 }
-                Spacer()
-                SelectionDot(isOn: isOn)
+                .font(.system(size: 11.5, weight: .medium))
+                .tracking(0.3)
+                Text(option == .yearly ? "Yıllık" : "Aylık")
+                    .font(Typography.serif(19))
+                    .foregroundStyle(Palette.ink.opacity(0.85))
+                    .padding(.top, 10)
+                Text(verbatim: subs.price(option) ?? "–")
+                    .font(Typography.serif(34))
+                    .tracking(-0.6)
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.top, 6)
+                Text(verbatim: detail(option))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ink.opacity(0.55))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.top, 4)
+                NeonUnderline()
+                    .frame(width: 34)
+                    .opacity(isOn ? 1 : 0)
+                    .padding(.top, 16)
             }
-            .padding(.vertical, 16)
-            .opacity(isOn ? 1 : 0.45)
-            .overlay(alignment: .top) { Hairline() }
+            .padding(.vertical, 22)
+            .frame(maxWidth: .infinity)
+            .opacity(isOn ? 1 : 0.42)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .sensoryFeedback(.selection, trigger: isOn)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func detail(_ option: Subscriptions.Plan) -> String {
-        let price = subs.price(option) ?? "–"
         switch option {
         case .yearly:
-            if let perMonth = subs.yearlyPerMonth() { return String(localized: "\(price) / yıl · ayda \(perMonth)") }
-            return String(localized: "\(price) / yıl")
+            if let perMonth = subs.yearlyPerMonth() { return String(localized: "yılda bir · ayda \(perMonth)") }
+            return String(localized: "yılda bir")
         case .monthly:
-            return String(localized: "\(price) / ay")
+            return String(localized: "her ay")
         }
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 14) {
             if let error = subs.lastError {
-                Text(verbatim: error).font(Typography.small).foregroundStyle(Palette.ink.opacity(0.85))
+                Text(verbatim: error)
+                    .font(Typography.small)
+                    .foregroundStyle(Palette.ink.opacity(0.85))
+                    .multilineTextAlignment(.center)
             }
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: disclosure)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Palette.mute.opacity(0.85))
-                        .lineSpacing(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 14)
-                GoButton(subs.isTrialEligible ? "3 gün ücretsiz" : "Devam et", isEnabled: !subs.isLoading && subs.products[plan] != nil) {
-                    Task { await buy() }
-                }
-                .overlay(alignment: .trailing) {
-                    if subs.isLoading {
-                        ProgressView().tint(Palette.background).frame(width: 62)
-                    }
+            PillButton(.filled) { Task { await buy() } } label: {
+                ZStack {
+                    Text(subs.isTrialEligible ? "3 gün ücretsiz başla" : "Devam et")
+                        .opacity(subs.isLoading ? 0 : 1)
+                    if subs.isLoading { ProgressView().tint(Palette.background) }
                 }
             }
+            .shadow(color: tint.glow.color.opacity(0.25), radius: 24)
+            .opacity(canBuy ? 1 : 0.4)
+            .disabled(!canBuy)
+            Text(verbatim: disclosure)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Palette.ink.opacity(0.45))
+                .multilineTextAlignment(.center)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 14) {
                 Button("Geri yükle") { Task { await subs.restore() } }
-                Text(verbatim: "·").foregroundStyle(Palette.faint)
+                Text(verbatim: "·")
                 Link("Koşullar", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                Text(verbatim: "·").foregroundStyle(Palette.faint)
+                Text(verbatim: "·")
                 Link("Gizlilik", destination: URL(string: "https://getseni.app/privacy")!)
                 if mode == .locked, let onSignOut {
-                    Spacer()
+                    Text(verbatim: "·")
                     Button("Çıkış yap", action: onSignOut)
                 }
             }
-            .font(.system(size: 11.5, weight: .medium))
-            .foregroundStyle(Palette.mute)
-            .tint(Palette.mute)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Palette.ink.opacity(0.5))
+            .tint(Palette.ink.opacity(0.5))
             .buttonStyle(.plain)
         }
-        .padding(.bottom, 12)
-        .padding(.top, 8)
+        .padding(.bottom, 8)
     }
+
+    private var canBuy: Bool { !subs.isLoading } // a missing product shows a message on tap
 
     private var disclosure: String {
         let price = subs.price(plan) ?? ""
         let period = plan == .yearly ? String(localized: "yıllık") : String(localized: "aylık")
         if subs.isTrialEligible {
-            return String(localized: "3 gün ücretsiz, sonra \(period) \(price). Otomatik yenilenir; App Store ayarlarından istediğin an iptal edebilirsin.")
+            return String(localized: "3 gün ücretsiz, sonra \(period) \(price). İstediğin an App Store'dan iptal edebilirsin.")
         }
-        return String(localized: "\(period.capitalized(with: Locale(identifier: "tr_TR"))) \(price). Otomatik yenilenir; istediğin an iptal edebilirsin.")
+        return String(localized: "\(period.capitalized(with: Locale(identifier: "tr_TR"))) \(price), otomatik yenilenir. İstediğin an iptal edebilirsin.")
     }
 
     private func buy() async {
@@ -247,43 +268,42 @@ public struct PaywallView: View {
     }
 }
 
-/// Today → day 2 → day 3, on a thin thread of light: exactly what the trial means.
-private struct TrialThread: View {
+/// The trial in one quiet line: three points on a thread of light. Bugün → 2. gün → 3. gün.
+private struct TrialLine: View {
     @Environment(\.neonTint) private var tint
 
-    private let rows: [(LocalizedStringKey, LocalizedStringKey)] = [
-        ("Bugün", "Her şey açılır: widget'lar, otomatik durum, sayaçlar."),
-        ("2. gün", "Deneme bitmeden sana haber veririz."),
-        ("3. gün", "Abonelik başlar. Öncesinde tek dokunuşla iptal edebilirsin."),
+    private let points: [(LocalizedStringKey, LocalizedStringKey)] = [
+        ("Bugün", "Her şey açık"),
+        ("2. gün", "Hatırlatırız"),
+        ("3. gün", "Abonelik başlar"),
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(points.enumerated()), id: \.offset) { index, point in
+                VStack(spacing: 9) {
                     Circle()
-                        .fill(index == 0 ? tint.mark.color : Palette.ink.opacity(0.35))
-                        .frame(width: 7, height: 7)
+                        .fill(index == 0 ? tint.mark.color : Palette.ink.opacity(0.4))
+                        .frame(width: 6, height: 6)
                         .shadow(color: index == 0 ? tint.glow.color : .clear, radius: 5)
-                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(row.0)
-                            .font(Typography.serif(17))
-                            .foregroundStyle(Palette.ink)
-                        Text(row.1)
-                            .font(.system(size: 13.5))
-                            .foregroundStyle(Palette.mute)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text(point.0)
+                        .font(Typography.serif(15))
+                        .foregroundStyle(Palette.ink.opacity(index == 0 ? 1 : 0.8))
+                    Text(point.1)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Palette.ink.opacity(0.5))
                 }
+                .frame(maxWidth: .infinity)
             }
         }
-        .background(alignment: .leading) {
-            // the thread joining the three days
-            LinearGradient(colors: [tint.glow.color.opacity(0.7), Palette.ink.opacity(0.12)], startPoint: .top, endPoint: .bottom)
-                .frame(width: 1)
-                .padding(.leading, 3)
-                .padding(.vertical, 10)
+        .background(alignment: .top) {
+            // the thread joining the three days, from the first dot's center to the last
+            GeometryReader { geo in
+                LinearGradient(colors: [tint.glow.color.opacity(0.7), Palette.ink.opacity(0.14)],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: geo.size.width * 2 / 3, height: 1)
+                    .offset(x: geo.size.width / 6, y: 2.5)
+            }
         }
     }
 }

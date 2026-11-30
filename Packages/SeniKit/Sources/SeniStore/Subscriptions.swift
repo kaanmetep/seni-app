@@ -131,14 +131,14 @@ public final class Subscriptions {
 
     /// Yearly price per month, e.g. "₺104,99/ay" style: shown under the yearly plan.
     public func yearlyPerMonth() -> String? {
-        guard let p = products[.yearly] else { return nil }
+        guard let p = products[.yearly] else { return "$2.50" } // matches the fallback prices
         let monthly = p.price / 12
         return monthly.formatted(p.priceFormatStyle)
     }
 
     /// "%50 tasarruf" from the real prices.
     public func yearlySavingPercent() -> Int? {
-        guard let y = products[.yearly]?.price, let m = products[.monthly]?.price, m > 0 else { return nil }
+        guard let y = products[.yearly]?.price, let m = products[.monthly]?.price, m > 0 else { return 50 } // $29.99 vs 12 × $4.99
         let full = m * 12
         let saving = (full - y) / full * 100
         return Int(NSDecimalNumber(decimal: saving).doubleValue.rounded())

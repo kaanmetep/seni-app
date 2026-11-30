@@ -163,6 +163,13 @@ struct SettingsView: View {
         .sensoryFeedback(.success, trigger: restored)
         .manageSubscriptionsSheet(isPresented: $managingSubscription)
         .onAppear { presence.start() }
+        // the toggles act now, not at the next launch
+        .onChange(of: shareDistance) { _, on in
+            Task { if on { await model.startSharingDistance() } else { await model.stopSharingDistance() } }
+        }
+        .onChange(of: shareSteps) { _, on in
+            if on { Task { await model.startSharingSteps() } }
+        }
         .sheet(item: $sheet) { which in
             sheetView(which)
                 .environment(\.neonTint, tint)

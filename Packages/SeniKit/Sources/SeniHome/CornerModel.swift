@@ -206,6 +206,14 @@ public final class CornerModel {
         await refresh()
     }
 
+    /// Settings toggle off: forget the shared position on the server right away.
+    public func stopSharingDistance() async {
+        UserDefaults.standard.set(false, forKey: SharedSettings.shareDistanceKey)
+        if isFixture { return }
+        try? await cloud.clearLocation()
+        await refresh()
+    }
+
     /// "Adım" tile, one tap: turn sharing on and upload today's steps.
     public func startSharingSteps() async {
         if isFixture { return }

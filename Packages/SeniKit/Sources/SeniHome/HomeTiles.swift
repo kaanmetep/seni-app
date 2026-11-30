@@ -280,7 +280,7 @@ struct MeTile: View {
                     TileCaption("Sen")
                     if member?.status?.isAuto == true { LiveDot() }
                     Spacer(minLength: 0)
-                    TileChip("Değiştir")
+                    TileChip(member?.status == nil ? "Seç" : "Değiştir")
                         .padding(.top, -6)
                         .padding(.trailing, -6)
                 }

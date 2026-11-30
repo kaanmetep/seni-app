@@ -70,3 +70,33 @@ Kaan: "home is garbage, stacked; make it compact tiles, remove 'köşe', setting
 - Screenshot board: `docs/board/post-paywall-2026-12-01.png`.
 - Known: on the simulator, switching test users keeps the previous user's manual status in PresenceStore unless
   `-seniSignIn` is used (it now resets it).
+
+
+## Night 3 (2026-11-30, day): end-to-end test pass, fixes
+Walked every flow by hand in the simulator against the real backend, with throwaway users (created through the admin
+API; the "other person" acted through RPCs): fresh install → onboarding → save → invite → home (pair and group);
+join with a wrong key, then the right one; live updates while open (status, nudge, heartbeat, score, reunion);
+rename; home point + geofence (moved the simulator 10 km: Dışarıda → back: Evde, both auto); distance sharing
+(Istanbul–Ankara 348 km); leave; rejoin; delete account (user gone on the server); group of 6 and a 7th refused;
+"Herkesi çağır"; widgets in the gallery and on the home screen, including the interactive "Çağır" button.
+
+Fixed on the way:
+- A Motion & Fitness prompt appeared on the first onboarding screen: `MotionActivityReader.stop()` touched
+  CoreMotion before permission. Now it only stops what it started; reset only touches the geofence if there is a home.
+- Sign out / leave / delete kept the old onboarding draft, cached snapshot and (sign out) the home point, sharing
+  toggles and alarm: the next account inherited "Arda'yı bekliyoruz". `AppModel.forgetLocalState`.
+- New members got a made-up "Evde" from the server (statuses default). Migration `0007_no_default_status.sql`
+  (applied); backend E2E 52/52.
+- The system notification prompt fired cold on arrival: now a primer sheet ("Deniz seni özlediğinde haberin olsun.",
+  kind-specific) and the system prompt only after "Bildirimleri aç".
+- Invite share sheet showed a bare link with a blank icon: `ShareInvite.preview` (heart icon + title).
+- Join: checks the key as soon as 8 characters are in, error haptic, the name field focuses itself.
+- Settings Mesafe/Adımlar toggles only took effect at the next launch: now they ask/upload (or delete) immediately.
+- Group path: invite text names the group ("seni'de Kuzenler seni bekliyor."), summary tile shows the group,
+  "gündür bir aradasınız", "+" for a status not chosen yet ("Seç").
+- Widgets: two "köşe" strings left in the widget extension (missed by the first sweep), my own tile said
+  "davet bekliyor", score had no names, empty countdown/distance were a bare dash, "Kavuşma günü" for friends.
+- App display name is lowercase "seni".
+
+Not verified here: push delivery (no APNs key yet), real Sign in with Apple and StoreKit purchase, device install
+(the phone was unavailable again).

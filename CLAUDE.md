@@ -101,7 +101,9 @@ scripts/                         generate.sh, run-sim.sh, run-device.sh, test.sh
 - Simulator E2E: `xcrun simctl launch booted app.getseni.ios -seniTestUser <email> <pw> -seniFakePremium` (test users in Secrets/test-users.env)
 - Debug: `-seniFixture <pair|waiting|crew3|crew6|long|empty|reunionToday|noLocation|bff|locked>` opens home (or the
   lapsed paywall) on a local snapshot, no network. `-seniSignIn` + `-seniTestUser email pw` signs that test user in at
-  launch (switches users).
+  launch (switches users). `-seniSignOut` signs out and forgets local state first (fresh join tests).
+- E2E against the real backend: create throwaway users and act as "the other person" with a small admin-API script
+  (see docs/NIGHT.md, Night 3); `python3 -I scripts/backend-test.py` covers RPCs and RLS.
 - Debug: launch with `-seniStep N` (OnboardingStep raw value) to open straight on a screen, e.g. `xcrun simctl launch booted app.getseni.ios -seniStep 4`
 
 ## Not built yet

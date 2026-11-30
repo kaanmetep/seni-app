@@ -1,0 +1,7 @@
+{
+  "applinks": {
+    "details": [
+      { "appIDs": ["X7LR832FZJ.app.getseni.ios"], "components": [ { "/": "/j/*", "comment": "invite keys" } ] }
+    ]
+  }
+}

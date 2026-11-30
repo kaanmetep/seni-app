@@ -61,7 +61,12 @@ struct TrackerSheet: View {
     private func value(_ t: CornerSnapshot.TrackerState) -> some View {
         switch t.style {
         case .daysSince:
-            big("\(snapshot.daysTogether)", unit: String(localized: "gün"))
+            // "Kaç yıllık arkadaşız" / "Grup kaç yıllık" read better in years
+            if t.title.contains("yıl"), snapshot.daysTogether >= 365 {
+                big("\(snapshot.daysTogether / 365)", unit: String(localized: "yıl"))
+            } else {
+                big("\(snapshot.daysTogether)", unit: String(localized: "gün"))
+            }
         case .daysUntil:
             if let days = snapshot.daysUntilReunion {
                 big(days == 0 ? String(localized: "Bugün") : "\(days)", unit: days == 0 ? nil : String(localized: "gün"))

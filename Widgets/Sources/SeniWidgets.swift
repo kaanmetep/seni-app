@@ -206,7 +206,13 @@ struct StatusWidgetView: View {
     }
 
     private func nudgeLine(_ n: CornerSnapshot.Nudge, from name: String) -> String {
-        let verb = n.kind == "miss" ? String(localized: "seni özledi") : (n.kind == "poke" ? String(localized: "dürttü") : String(localized: "çağırıyor"))
+        let verb: String
+        switch n.kind {
+        case "miss": verb = String(localized: "seni özledi")
+        case "poke": verb = String(localized: "dürttü")
+        case "beat": verb = String(localized: "kalbini gönderdi")
+        default: verb = String(localized: "çağırıyor")
+        }
         return "\(name) \(verb) · \(ago(n.at, now: entry.date))"
     }
 

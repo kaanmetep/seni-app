@@ -17,6 +17,7 @@ public struct HomeView: View {
     @State private var showsSettings = false
     @State private var reunionPicker = false
     @State private var sentBeat = 0
+    @State private var pressStart: Date?
     @Environment(\.scenePhase) private var scenePhase
 
     public init(model: CornerModel) { self.model = model }
@@ -187,10 +188,21 @@ public struct HomeView: View {
             ThreadMark(snap.kind.figure, writesIn: false, width: 3.6, respondsToTouch: true)
                 .frame(height: 120)
                 .padding(.horizontal, -28)
-                .simultaneousGesture(TapGesture().onEnded {
-                    sentBeat += 1
-                    Task { await model.sendNudge() }
-                })
+                // one gesture for both: a short touch = özledim, holding = kalp atışı.
+                // Moving the finger (scrolling) sends nothing.
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { _ in if pressStart == nil { pressStart = Date() } }
+                        .onEnded { value in
+                            defer { pressStart = nil }
+                            guard let start = pressStart,
+                                  abs(value.translation.width) < 12, abs(value.translation.height) < 12 else { return }
+                            let held = Date().timeIntervalSince(start) >= 0.55
+                            sentBeat += 1
+                            if held { Haptics.heartbeat() }
+                            Task { await model.sendNudge(heartbeat: held) }
+                        }
+                )
                 .keyframeAnimator(initialValue: CGFloat(1), trigger: model.receivedBeat) { content, scale in
                     content.scaleEffect(scale)
                 } keyframes: { _ in
@@ -204,6 +216,7 @@ public struct HomeView: View {
             Text(verbatim: HomeCopy.heartHint(snap.kind))
                 .font(Typography.small)
                 .foregroundStyle(Palette.mute)
+                .multilineTextAlignment(.center)
             if let nudge = snap.lastNudge, let from = snap.member(nudge.from) {
                 Text(verbatim: HomeCopy.lastNudge(nudge, from: from.name, now: snap.now))
                     .font(.system(size: 12.5))
@@ -215,6 +228,16 @@ public struct HomeView: View {
         }
         .frame(maxWidth: .infinity)
         .sensoryFeedback(.success, trigger: model.receivedBeat)
+        .onChange(of: model.receivedBeat) { _, _ in
+            guard model.receivedKind == "beat" else { return }
+            // their heartbeat, felt: four slow lub-dubs
+            Task { @MainActor in
+                for _ in 0..<4 {
+                    Haptics.heartbeat()
+                    try? await Task.sleep(for: .milliseconds(900))
+                }
+            }
+        }
     }
 }
 

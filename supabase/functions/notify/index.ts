@@ -29,7 +29,10 @@ async function onNudge(id: number) {
   const { data: members } = await supabase.from("corner_members").select("user_id, display_name").eq("corner_id", n.corner_id);
   const sender = members?.find((m) => m.user_id === n.from_user)?.display_name ?? "seni";
   const others = (members ?? []).filter((m) => m.user_id !== n.from_user).map((m) => m.user_id);
-  const text = n.kind === "miss" ? "seni özledi" : n.kind === "poke" ? "seni dürttü" : "herkesi çağırıyor";
+  const text = n.kind === "miss" ? "seni özledi"
+    : n.kind === "poke" ? "seni dürttü"
+    : n.kind === "beat" ? "sana kalp atışını gönderdi. Hissetmek için dokun."
+    : "herkesi çağırıyor";
   await sendTo(others, {
     aps: { alert: { title: sender, body: text }, sound: "default", "thread-id": "nudges" },
     kind: "nudge",

@@ -23,8 +23,8 @@ enum HomeCopy {
 
     static func heartHint(_ kind: ConnectionKind) -> String {
         switch kind {
-        case .love: String(localized: "Dokun, özlediğini bilsin.")
-        case .bff: String(localized: "Dokun, dürt.")
+        case .love: String(localized: "Dokun, özlediğini bilsin. Basılı tut, kalbin atsın.")
+        case .bff: String(localized: "Dokun, dürt. Basılı tut, kalbin atsın.")
         case .crew: String(localized: "Dokun, herkesi çağır.")
         }
     }
@@ -34,6 +34,7 @@ enum HomeCopy {
         switch n.kind {
         case "miss": return String(localized: "\(name) seni özledi · \(when)")
         case "poke": return String(localized: "\(name) seni dürttü · \(when)")
+        case "beat": return String(localized: "\(name) kalp atışını gönderdi · \(when)")
         default: return String(localized: "\(name) herkesi çağırdı · \(when)")
         }
     }

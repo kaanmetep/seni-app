@@ -47,7 +47,9 @@ public final class CornerModel {
         defer { isRefreshing = false }
         do {
             let next = try await cloud.snapshot()
-            if let nudge = next?.lastNudge, let last = lastSeenNudge, nudge.at > last {
+            if let nudge = next?.lastNudge, nudge.at > (lastSeenNudge ?? .distantPast),
+               Date().timeIntervalSince(nudge.at) < 15 * 60 {
+                receivedKind = nudge.kind
                 receivedBeat += 1
             }
             lastSeenNudge = next?.lastNudge?.at ?? lastSeenNudge
@@ -79,10 +81,13 @@ public final class CornerModel {
 
     // MARK: Actions
 
-    /// "Özledim" / "Dürt" / "Herkesi çağır".
-    public func sendNudge() async {
+    /// The kind of the last nudge that arrived while the app was open ("beat" plays the heartbeat).
+    public private(set) var receivedKind: String?
+
+    /// "Özledim" / "Dürt" / "Herkesi çağır"; `heartbeat` = hold the heart ("kalp atışı").
+    public func sendNudge(heartbeat: Bool = false) async {
         guard let s = snapshot, !s.isWaitingForOthers else { return }
-        let kind = s.kind == .love ? "miss" : (s.kind == .bff ? "poke" : "call")
+        let kind = heartbeat ? "beat" : (s.kind == .love ? "miss" : (s.kind == .bff ? "poke" : "call"))
         do {
             try await cloud.sendNudge(s.id, kind: kind)
         } catch let error as CloudError {

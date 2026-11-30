@@ -111,11 +111,11 @@ public final class CornerModel {
 
     public func setStatus(_ state: PresenceState) async {
         mutateMe { $0.status = CornerSnapshot.Status(state: state.rawValue, source: "manual", since: Date(), updatedAt: Date()) }
+        if isFixture { return }
         // tell the on-device engine too, so the next automatic sync doesn't undo the choice
         #if os(iOS)
         PresenceEngine.shared.setManual(state)
         #endif
-        if isFixture { return }
         do {
             try await cloud.setStatus(state, source: .manual)
         } catch let error as CloudError {

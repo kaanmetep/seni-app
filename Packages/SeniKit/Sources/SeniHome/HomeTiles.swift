@@ -58,7 +58,7 @@ struct CrewTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                TileCaption(snapshot.name?.isEmpty == false ? snapshot.name! : String(localized: "Grubun"))
+                TileCaption("Şu an")
                 Spacer()
                 Text(verbatim: "\(snapshot.members.count)/\(snapshot.capacity)")
                     .font(.system(size: 11.5, weight: .medium).monospacedDigit())
@@ -340,11 +340,16 @@ struct HeartTile: View {
         VStack(alignment: .leading, spacing: 0) {
             Group {
                 if let n = incoming, let from = snapshot.member(n.from) {
-                    Text(verbatim: HomeCopy.lastNudge(n, from: from.name, now: snapshot.now))
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Palette.ink.opacity(0.8))
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: HomeCopy.nudgeLine(n, from: HomeCopy.first(from.name)))
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Palette.ink.opacity(0.85))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Text(verbatim: HomeCopy.ago(n.at, now: snapshot.now))
+                            .font(.system(size: 11))
+                            .foregroundStyle(Palette.mute)
+                    }
                 } else {
                     TileCaption(canHold ? "Kalp" : "Çağrı")
                 }
@@ -525,7 +530,7 @@ struct VersusTile: View {
 
     private var mine: Int { tracker.count(for: snapshot.me) }
     private var rival: (name: String, count: Int)? {
-        snapshot.others.map { (name: $0.name, count: tracker.count(for: $0.id)) }.max { $0.count < $1.count }
+        snapshot.others.map { (name: HomeCopy.first($0.name), count: tracker.count(for: $0.id)) }.max { $0.count < $1.count }
     }
 
     var body: some View {
@@ -666,12 +671,37 @@ struct StepsTile: View {
     @AppStorage(SharedSettings.shareStepsKey) private var sharing = false
 
     private var theirs: (name: String, steps: Int?)? {
-        snapshot.others.map { (name: $0.name, steps: $0.status?.steps) }.max { ($0.steps ?? -1) < ($1.steps ?? -1) }
+        snapshot.others.map { (name: HomeCopy.first($0.name), steps: $0.status?.steps) }.max { ($0.steps ?? -1) < ($1.steps ?? -1) }
     }
 
     var body: some View {
         InfoTile(caption: String(localized: "Bugün adım"), art: .footsteps) {
-            if wide {
+            if !sharing && snapshot.myself?.status?.steps == nil {
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Kim çok yürüdü?")
+                            .font(Typography.serif(19))
+                            .foregroundStyle(Palette.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Text("bugünkü adımların görünür")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Palette.mute)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        if !wide {
+                            Button(action: onShare) { TileChip("Paylaş", isProminent: true) }
+                                .buttonStyle(TilePressStyle())
+                                .padding(.top, 8)
+                        }
+                    }
+                    if wide {
+                        Spacer(minLength: 8)
+                        Button(action: onShare) { TileChip("Paylaş", isProminent: true) }
+                            .buttonStyle(TilePressStyle())
+                    }
+                }
+            } else if wide {
                 HStack(spacing: 28) {
                     column(String(localized: "Sen"), snapshot.myself?.status?.steps, showShare: !sharing)
                     if let theirs { column(theirs.name, theirs.steps, showShare: false) }

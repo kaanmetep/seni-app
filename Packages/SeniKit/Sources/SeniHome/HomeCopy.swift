@@ -70,6 +70,16 @@ enum HomeCopy {
         }
     }
 
+    /// "Ece seni özledi" (the time goes on its own line).
+    static func nudgeLine(_ n: CornerSnapshot.Nudge, from name: String) -> String {
+        switch n.kind {
+        case "miss": String(localized: "\(name) seni özledi")
+        case "poke": String(localized: "\(name) seni dürttü")
+        case "beat": String(localized: "\(name) kalbini gönderdi")
+        default: String(localized: "\(name) herkesi çağırdı")
+        }
+    }
+
     static func lastNudge(_ n: CornerSnapshot.Nudge, from name: String, now: Date) -> String {
         let when = ago(n.at, now: now)
         switch n.kind {

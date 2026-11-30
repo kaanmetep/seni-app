@@ -48,8 +48,10 @@ final class AppModel {
             corner.loadFixture(args[i + 1])
             return route(to: .home)
         }
-        if args.contains("-seniSignIn"), let i = args.firstIndex(of: "-seniTestUser"), i + 2 < args.count,
-           !(await cloud.isSignedIn) {
+        if args.contains("-seniSignIn"), let i = args.firstIndex(of: "-seniTestUser"), i + 2 < args.count {
+            await cloud.signOut()
+            SnapshotCache.clear()
+            PresenceEngine.shared.reset()
             _ = try? await cloud.signInWithPassword(email: args[i + 1], password: args[i + 2])
         }
         #endif

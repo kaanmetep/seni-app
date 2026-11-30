@@ -66,7 +66,9 @@ public struct TileCaption: View {
         .tracking(1.7)
         .textCase(.uppercase)
         .foregroundStyle(Palette.mute)
-        .lineLimit(lines)
+        // a single word never breaks mid-word: it shrinks a little instead
+        .lineLimit(key == nil && !text.contains(" ") ? 1 : lines)
+        .minimumScaleFactor(0.7)
         .lineSpacing(2)
         .fixedSize(horizontal: false, vertical: true)
     }

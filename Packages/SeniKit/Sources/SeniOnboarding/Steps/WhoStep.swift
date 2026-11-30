@@ -68,13 +68,6 @@ struct WhoStep: View {
         } action: {
             GoButton(action: model.goNext)
         }
-        .background {
-            // a cinematic vignette on the backdrop (never over the controls): the corners fall off
-            RadialGradient(colors: [.clear, .black.opacity(0.42)], center: UnitPoint(x: 0.5, y: 0.45),
-                           startRadius: 220, endRadius: 560)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-        }
         .onAppear { model.openingPlayed = true }
         .sheet(isPresented: $isSignInPending) {
             SignInSheet(model: model)

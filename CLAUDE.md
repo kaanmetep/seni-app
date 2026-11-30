@@ -30,7 +30,7 @@ Packages/SeniKit/                Everything else, as a local Swift package with 
     Motion.swift                 Easing, staggered `.rise()`, screen dissolve transition.
     SeniBackground.swift         Aged-black backdrop with breathing pink light leak + film grain.
     Controls.swift               GoButton (round arrow), PillButton, TextAction, Hairline, SelectionDot.
-    Neon.swift                   NeonTint (+ environment), ThreadFigure (heart/rings/loops, one calligraphic stroke), ThreadStroke, ThreadMark (writes in, flickers on, glint), NeonUnderline. App icon: scripts/make-icon.py mirrors the heart (`--v2`: thick neon tube, lit wall, glass-floor reflection; the one shipped).
+    Neon.swift                   NeonTint (+ environment), ThreadFigure (heart/rings/loops, one calligraphic stroke), ThreadStroke, ThreadMark (writes in, flickers on, glint), NeonUnderline. App icon: scripts/make-icon.py mirrors the heart (`--v2`: thick neon tube with specular edge on a lit wall; the one shipped).
     KindStyle.swift              ConnectionKind → figure + tint.
     AppIconStyle.swift           Per-kind alternate app icons (offer only, never automatic) + AppIconThumb.
     Wordmark.swift               "seni" from Libre Caslon glyph outlines; the i's dot is a neon heart (lights after the opening mark, beats on tap).

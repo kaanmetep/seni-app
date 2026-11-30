@@ -7,6 +7,7 @@ import SwiftUI
 /// Usually shown cut off by the bottom of the screen (only the top half visible).
 public struct PhoneMock<Screen: View>: View {
     let width: CGFloat
+    let showsStatusTime: Bool
     let screen: Screen
     @Environment(\.neonTint) private var tint
 
@@ -14,8 +15,10 @@ public struct PhoneMock<Screen: View>: View {
     public static var aspect: CGFloat { 150.0 / 71.9 }
     static var screenSize: CGSize { CGSize(width: 393, height: 852) }
 
-    public init(width: CGFloat, @ViewBuilder screen: () -> Screen) {
+    /// `showsStatusTime: false` for a lock screen, where the big clock replaces the small one.
+    public init(width: CGFloat, showsStatusTime: Bool = true, @ViewBuilder screen: () -> Screen) {
         self.width = width
+        self.showsStatusTime = showsStatusTime
         self.screen = screen()
     }
 
@@ -83,7 +86,7 @@ public struct PhoneMock<Screen: View>: View {
             Wallpaper()
             screen
                 .frame(width: size.width, height: size.height, alignment: .top)
-            StatusBar()
+            StatusBar(showsTime: showsStatusTime)
             // Dynamic Island
             Capsule()
                 .fill(Color.black)
@@ -113,10 +116,12 @@ private struct Wallpaper: View {
 
 /// 9:41, signal, Wi-Fi, battery, at real status-bar size.
 private struct StatusBar: View {
+    let showsTime: Bool
     var body: some View {
         HStack(spacing: 0) {
             Text(verbatim: "9:41")
                 .font(.system(size: 17, weight: .semibold))
+                .opacity(showsTime ? 1 : 0)
                 .frame(width: 120)
             Spacer()
             HStack(spacing: 6) {

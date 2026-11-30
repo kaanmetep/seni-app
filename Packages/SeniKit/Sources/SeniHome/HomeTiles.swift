@@ -549,32 +549,21 @@ struct VersusTile: View {
     var body: some View {
         InfoTile(caption: tracker.title, art: TrackerArt.motif(for: tracker.tracker),
                  glow: iLead ? 0.55 : 0, glowAt: .bottomLeading) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                number(mine)
-                    .overlay(alignment: .topTrailing) { plusOne }
-                Text(verbatim: "·")
-                    .font(Typography.serif(28))
-                    .foregroundStyle(Palette.faint)
-                number(rival?.count ?? 0)
-                    .opacity(rival == nil ? 0.4 : 1)
+            if wide {
+                HStack(alignment: .bottom) {
+                    score
+                    Spacer(minLength: 12)
+                    VStack(alignment: .trailing, spacing: 4) {
+                        standingLine
+                        hint
+                    }
+                    .padding(.bottom, 6)
+                }
+            } else {
+                score
+                standingLine.padding(.top, 2)
+                hint.padding(.top, 4)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            HStack(spacing: 5) {
-                if iLead { SelectionDot(isOn: true).scaleEffect(0.75) }
-                Text(verbatim: standing)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(iLead ? Palette.ink.opacity(0.85) : Palette.mute)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .padding(.top, 2)
-            Text("dokun +1 · basılı tut −1")
-                .font(.system(size: 10))
-                .foregroundStyle(Palette.faint)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.top, 4)
         }
         .onTapGesture {
             pops += 1
@@ -591,6 +580,39 @@ struct VersusTile: View {
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: Text("Bir ekle")) { onBump(1) }
         .accessibilityAction(named: Text("Bir çıkar")) { if mine > 0 { onBump(-1) } }
+    }
+
+    private var score: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            number(mine)
+                .overlay(alignment: .topTrailing) { plusOne }
+            Text(verbatim: "·")
+                .font(Typography.serif(28))
+                .foregroundStyle(Palette.faint)
+            number(rival?.count ?? 0)
+                .opacity(rival == nil ? 0.4 : 1)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+
+    private var standingLine: some View {
+        HStack(spacing: 5) {
+            if iLead { SelectionDot(isOn: true).scaleEffect(0.75) }
+            Text(verbatim: standing)
+                .font(.system(size: 11.5))
+                .foregroundStyle(iLead ? Palette.ink.opacity(0.85) : Palette.mute)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+
+    private var hint: some View {
+        Text("dokun +1 · basılı tut −1")
+            .font(.system(size: 10))
+            .foregroundStyle(Palette.faint)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
     }
 
     private var iLead: Bool { mine > (rival?.count ?? 0) }

@@ -8,6 +8,9 @@ public enum PresenceState: String, Codable, CaseIterable, Sendable {
     case onTheWay
     case sleeping
     case working
+    /// Manual only (in-app picker): never derived automatically.
+    case coffee
+    case studying
 
     /// Short label for tiles ("Evde").
     public var title: String {
@@ -17,6 +20,8 @@ public enum PresenceState: String, Codable, CaseIterable, Sendable {
         case .onTheWay: "Yolda"
         case .sleeping: "Uyuyor"
         case .working: "Çalışıyor"
+        case .coffee: "Kahvede"
+        case .studying: "Derste"
         }
     }
 }

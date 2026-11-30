@@ -196,7 +196,7 @@ try:
     check(snap["lastNudge"] is None, "own nudges are not 'received'", snap["lastNudge"])
 
     print("premium")
-    check(err(rpc(b, "set_premium", p_corner=corner, p_until="2030-01-01T00:00:00Z")) == "not_owner", "only creator sets premium")
+    check(err(rpc(c, "set_premium", p_corner=corner, p_until="2030-01-01T00:00:00Z")) == "not_member", "outsider cannot set premium")
     rpc(a, "set_premium", p_corner=corner, p_until="2027-01-01T00:00:00Z")
     rpc(a, "set_premium", p_corner=corner, p_until="2026-12-01T00:00:00Z")
     s, snap = rpc(b, "corner_snapshot")

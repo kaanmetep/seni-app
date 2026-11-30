@@ -1,73 +1,54 @@
 import SeniCore
 import SeniDesign
+import SeniHome
 import SeniOnboarding
+import SeniPaywall
 import SwiftUI
 
-/// Decides what the app shows: onboarding until it is finished, then the corner.
-/// New top-level areas (home, settings, paywall) are routed from here.
+/// Routes between the four phases (see AppModel). Everything else lives in feature targets.
 struct RootView: View {
-    private let store = DraftStore()
-    @State private var draft: OnboardingDraft?
+    @Bindable var app: AppModel
+    private let draftStore = DraftStore()
 
     var body: some View {
         ZStack {
-            if let draft, draft.isFinished {
-                CornerPlaceholder(draft: draft) {
-                    store.reset()
-                    withAnimation(Motion.ease(0.6)) { self.draft = nil }
+            switch app.phase {
+            case .launching:
+                ZStack { SeniBackground(); Grain() }
+                    .transition(.opacity)
+            case .onboarding:
+                OnboardingFlow(store: draftStore, services: services, startJoinCode: app.pendingJoinCode) { _ in
+                    Task { await app.onboardingFinished() }
                 }
+                .id(app.pendingJoinCode ?? "onboarding")
                 .transition(Motion.screen)
-            } else {
-                OnboardingFlow(store: store) { finished in
-                    withAnimation(Motion.ease(0.6)) { draft = finished }
+            case .locked:
+                ZStack {
+                    SeniBackground()
+                    PaywallView(kind: app.corner.kind, mode: .locked, onUnlocked: { Task { await app.unlocked() } },
+                                onSignOut: { Task { await app.corner.signOut() } })
+                    Grain()
                 }
+                .environment(\.neonTint, app.corner.kind.tint)
+                .preferredColorScheme(.dark)
                 .transition(Motion.screen)
+            case .home:
+                HomeView(model: app.corner)
+                    .transition(Motion.screen)
             }
         }
-        .onAppear { draft = store.load() }
-        // Turkish casing rules everywhere (KİMİNLE, not KIMINLE), even on non-Turkish phones,
-        // until the English localization ships.
+        // Turkish casing rules everywhere (KİMİNLE, not KIMINLE), even on non-Turkish phones.
         .environment(\.locale, Locale(identifier: "tr_TR"))
+        .task { await app.boot() }
     }
-}
 
-/// Stand-in for the home screen until it is built. Lets us restart onboarding while testing.
-private struct CornerPlaceholder: View {
-    let draft: OnboardingDraft
-    let onRestart: () -> Void
-    @State private var showsPresenceDebug = false
-
-    var body: some View {
-        ZStack {
-            SeniBackground()
-            VStack(alignment: .leading, spacing: 0) {
-                Spacer()
-                Text("Köşen\nhazır.")
-                    .displayStyle()
-                    .rise(0)
-                Text(verbatim: draft.selectedTrackers.map(\.title).joined(separator: " · "))
-                    .font(Typography.body)
-                    .foregroundStyle(Palette.mute)
-                    .padding(.top, 16)
-                    .rise(1)
-                Spacer()
-                HStack {
-                    TextAction("Baştan başla", action: onRestart)
-                    #if DEBUG
-                    Spacer()
-                    TextAction("Durum testi") { showsPresenceDebug = true }
-                    #endif
-                }
-                .padding(.bottom, 24)
-                .rise(2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 28)
-            Grain()
-        }
-        .preferredColorScheme(.dark)
-        #if DEBUG
-        .sheet(isPresented: $showsPresenceDebug) { PresenceDebugView() }
-        #endif
+    private var services: OnboardingServices {
+        OnboardingServices(
+            paywall: { kind, onUnlocked, onBack in
+                AnyView(PaywallView(kind: kind, mode: .onboarding, onUnlocked: onUnlocked, onBack: onBack))
+            },
+            isSubscribed: { app.subs.isSubscribed },
+            subscriptionExpiry: { app.subs.activeUntil }
+        )
     }
 }

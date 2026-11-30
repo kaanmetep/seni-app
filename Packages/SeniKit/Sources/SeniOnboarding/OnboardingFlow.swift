@@ -2,23 +2,35 @@ import SeniCore
 import SeniDesign
 import SwiftUI
 
-/// Entry point of the onboarding feature. The app shows this until the draft is finished.
+/// Entry point of the onboarding feature. The app shows this until the user is in a corner
+/// (created one, or joined one with an invite key).
 public struct OnboardingFlow: View {
     @State private var model: OnboardingModel
 
-    public init(store: DraftStore = DraftStore(), onFinish: @escaping (OnboardingDraft) -> Void) {
-        _model = State(initialValue: OnboardingModel(store: store, onFinish: onFinish))
+    public init(store: DraftStore = DraftStore(), services: OnboardingServices = .free,
+                startJoinCode: String? = nil, onFinish: @escaping (OnboardingDraft) -> Void) {
+        let model = OnboardingModel(store: store, services: services, onFinish: onFinish)
+        if let startJoinCode {
+            model.isJoining = true
+            model.pendingJoinCode = startJoinCode
+        }
+        _model = State(initialValue: model)
     }
 
     public var body: some View {
         ZStack {
             SeniBackground()
-            if model.step == .who {
+            if model.step == .who, !model.isJoining {
                 LightMotes().transition(.opacity)
             }
-            screen(for: model.step)
-                .id(model.step)
-                .transition(Motion.screen)
+            if model.isJoining {
+                JoinFlow(model: model)
+                    .transition(Motion.screen)
+            } else {
+                screen(for: model.step)
+                    .id(model.step)
+                    .transition(Motion.screen)
+            }
             Grain()
         }
         .environment(\.neonTint, model.tint)
@@ -34,6 +46,7 @@ public struct OnboardingFlow: View {
         case .trackers: TrackersStep(model: model)
         case .about: AboutStep(model: model)
         case .preview: PreviewStep(model: model)
+        case .paywall: model.services.paywall(model.draft.kind, { model.goNext() }, { model.goBack() })
         case .save: SaveStep(model: model)
         case .invite: InviteStep(model: model)
         }

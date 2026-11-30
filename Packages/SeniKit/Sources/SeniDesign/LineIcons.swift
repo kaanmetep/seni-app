@@ -10,6 +10,7 @@ public enum StatusIcon: String, CaseIterable, Sendable {
     case sleeping
     case coffee
     case studying
+    case working
 
     @ViewBuilder
     public var view: some View {
@@ -21,6 +22,7 @@ public enum StatusIcon: String, CaseIterable, Sendable {
         case .sleeping: SleepIcon()
         case .coffee: CoffeeIcon()
         case .studying: BookIcon()
+        case .working: LaptopIcon()
         }
     }
 }
@@ -198,6 +200,54 @@ struct CoffeeIcon: View {
             glow.stroke(steam, with: .color(Palette.lamp), style: lineStyle)
         }
         .aspectRatio(150.0 / 88.0, contentMode: .fit)
+    }
+}
+
+/// An open laptop, its screen glowing warm.
+struct LaptopIcon: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let p = scaled(CGRect(origin: .zero, size: size))
+            var lines = Path()
+            lines.move(to: p(8, 80)); lines.addLine(to: p(142, 80))
+            lines.move(to: p(46, 66)); lines.addLine(to: p(46, 26)); lines.addLine(to: p(104, 26)); lines.addLine(to: p(104, 66))
+            lines.move(to: p(36, 74)); lines.addLine(to: p(46, 66)); lines.addLine(to: p(104, 66)); lines.addLine(to: p(114, 74)); lines.closeSubpath()
+            ctx.stroke(lines, with: .color(Palette.ink), style: lineStyle)
+            let screen = Path(roundedRect: CGRect(origin: p(53, 33), size: CGSize(width: 44 * size.width / 150, height: 26 * size.height / 88)), cornerRadius: 2)
+            var glow = ctx
+            glow.addFilter(.shadow(color: Palette.lamp.opacity(0.8), radius: 6))
+            glow.fill(screen, with: .color(Palette.lamp.opacity(0.85)))
+        }
+        .aspectRatio(150.0 / 88.0, contentMode: .fit)
+    }
+}
+
+/// How a status (as stored on the server) looks: its drawing and its word.
+public enum StatusLook {
+    public static func icon(_ state: String?) -> StatusIcon {
+        switch state {
+        case "home": .home
+        case "out": .out
+        case "onTheWay": .onTheWay
+        case "sleeping": .sleeping
+        case "working": .working
+        case "coffee": .coffee
+        case "studying": .studying
+        default: .waiting
+        }
+    }
+
+    public static func title(_ state: String?) -> String {
+        switch state {
+        case "home": String(localized: "Evde")
+        case "out": String(localized: "Dışarıda")
+        case "onTheWay": String(localized: "Yolda")
+        case "sleeping": String(localized: "Uyuyor")
+        case "working": String(localized: "Çalışıyor")
+        case "coffee": String(localized: "Kahvede")
+        case "studying": String(localized: "Derste")
+        default: String(localized: "Bekleniyor")
+        }
     }
 }
 

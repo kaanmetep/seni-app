@@ -8,7 +8,8 @@ enum OnboardingStep: Int, CaseIterable {
     case trackers   // "Neyi sayalım?"
     case about      // names + since when
     case preview    // "İşte köşeniz."
-    case save       // sign up
+    case paywall    // hard paywall (3-day trial), injected by the app
+    case save       // Sign in with Apple → the corner is created on the server
     case invite     // send the key to the other person
 
     var next: OnboardingStep? { OnboardingStep(rawValue: rawValue + 1) }

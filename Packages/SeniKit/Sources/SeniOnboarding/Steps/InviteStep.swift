@@ -10,10 +10,11 @@ struct InviteStep: View {
     let model: OnboardingModel
     @State private var copied = false
 
-    private var code: String { InviteCode.display(model.draft.inviteCode) }
+    private var rawCode: String { model.inviteCode ?? model.draft.inviteCode }
+    private var code: String { InviteCode.display(rawCode) }
 
     var body: some View {
-        StepScaffold(model: model) {
+        StepScaffold(model: model, showsWordmark: true) {
             VStack(alignment: .leading, spacing: 0) {
                 ThreadMark(model.draft.kind.figure, writesIn: false, width: 3.2)
                     .frame(width: 300)
@@ -32,11 +33,9 @@ struct InviteStep: View {
                 Spacer().frame(height: 26)
             }
         } aside: {
-            Button("Sonra", action: model.finish)
-                .font(Typography.small)
-                .foregroundStyle(Palette.mute)
+            TextAction("Köşeme geç", action: model.finish)
         } action: {
-            ShareLink(item: model.copy.inviteURL, message: Text(verbatim: model.copy.shareMessage)) {
+            ShareLink(item: model.copy.inviteURL(rawCode), message: Text(verbatim: model.copy.shareMessage(rawCode))) {
                 GoLabel("Davet et")
             }
             .buttonStyle(PressStyle())
@@ -57,7 +56,7 @@ struct InviteStep: View {
                 Spacer()
                 TextAction(copied ? "Kopyalandı" : "Kopyala") {
                     #if canImport(UIKit)
-                    UIPasteboard.general.string = model.copy.inviteURL.absoluteString
+                    UIPasteboard.general.string = model.copy.shareMessage(rawCode)
                     #endif
                     withAnimation(Motion.ease(0.4)) { copied = true }
                 }

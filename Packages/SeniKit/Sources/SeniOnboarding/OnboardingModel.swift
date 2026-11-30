@@ -1,7 +1,31 @@
 import Observation
+import SeniCloud
 import SeniCore
 import SeniDesign
 import SwiftUI
+
+/// What onboarding needs from the app without depending on other features:
+/// the paywall screen, and the subscription state.
+public struct OnboardingServices {
+    /// The paywall, shown as a step: (kind, onUnlocked, onBack). Call `onUnlocked` once the user
+    /// has an active subscription.
+    public var paywall: (_ kind: ConnectionKind, _ onUnlocked: @escaping () -> Void, _ onBack: @escaping () -> Void) -> AnyView
+    public var isSubscribed: @MainActor () -> Bool
+    /// Expiry of the active subscription, written to the corner so it covers everyone.
+    public var subscriptionExpiry: @MainActor () -> Date?
+
+    public init(paywall: @escaping (_ kind: ConnectionKind, _ onUnlocked: @escaping () -> Void, _ onBack: @escaping () -> Void) -> AnyView,
+                isSubscribed: @escaping @MainActor () -> Bool,
+                subscriptionExpiry: @escaping @MainActor () -> Date?) {
+        self.paywall = paywall
+        self.isSubscribed = isSubscribed
+        self.subscriptionExpiry = subscriptionExpiry
+    }
+
+    /// No paywall (previews, tests).
+    public static let free = OnboardingServices(paywall: { _, done, _ in AnyView(Button("Devam", action: done)) },
+                                                isSubscribed: { true }, subscriptionExpiry: { nil })
+}
 
 /// Owns the onboarding state. Every change to the draft is saved immediately,
 /// so the app can be killed at any point without losing answers.
@@ -24,11 +48,25 @@ public final class OnboardingModel {
         didSet { store.save(draft) }
     }
 
+    /// A server call is running (buttons show progress and ignore taps).
+    var isWorking = false
+    /// A sentence to show the user after a failed server call.
+    var errorText: String?
+    /// The real invite code, once the corner exists on the server.
+    var inviteCode: String?
+    /// The "Davetim var" flow is on screen instead of the steps.
+    var isJoining = false
+    /// A key that arrived through a link (seni://j/KEY), to prefill the join screen.
+    var pendingJoinCode: String?
+
+    @ObservationIgnored let services: OnboardingServices
     @ObservationIgnored private let store: DraftStore
     @ObservationIgnored private let onFinish: (OnboardingDraft) -> Void
 
-    public init(store: DraftStore = DraftStore(), onFinish: @escaping (OnboardingDraft) -> Void) {
+    public init(store: DraftStore = DraftStore(), services: OnboardingServices = .free,
+                onFinish: @escaping (OnboardingDraft) -> Void) {
         self.store = store
+        self.services = services
         self.onFinish = onFinish
         self.draft = store.load() ?? OnboardingDraft()
         // Onboarding always opens on the first screen, and that screen always opens on
@@ -62,15 +100,25 @@ public final class OnboardingModel {
 
     func goNext() {
         guard canContinue else { return }
-        guard let next = step.next else { return finish() }
+        guard var next = step.next else { return finish() }
+        // already subscribed (e.g. came back after a purchase): the paywall has nothing to ask
+        if next == .paywall, services.isSubscribed() { next = .save }
         movedForward = true
+        errorText = nil
         withAnimation(Motion.ease(0.5)) { step = next }
     }
 
     func goBack() {
-        guard let previous = step.previous else { return }
+        guard var previous = step.previous else { return }
+        if previous == .paywall, services.isSubscribed() { previous = .preview }
         movedForward = false
+        errorText = nil
         withAnimation(Motion.ease(0.5)) { step = previous }
+    }
+
+    func show(_ target: OnboardingStep) {
+        errorText = nil
+        withAnimation(Motion.ease(0.5)) { step = target }
     }
 
     func finish() {
@@ -121,6 +169,59 @@ public final class OnboardingModel {
     // MARK: About
 
     var daysTogether: Int { DayCount.days(from: draft.since) }
+
+    // MARK: Save (server)
+
+    /// After Sign in with Apple: create the corner from the draft and go to the invite.
+    /// An account that already has a corner (reinstall, second phone) goes straight in.
+    func createCorner() async {
+        guard !isWorking else { return }
+        isWorking = true
+        errorText = nil
+        defer { isWorking = false }
+        let cloud = SeniCloud.shared
+        do {
+            if let existing = try await cloud.snapshot() {
+                inviteCode = existing.inviteCode
+                await pushPremium(existing.id)
+                return finish()
+            }
+            let corner = try await cloud.createCorner(
+                kind: draft.kind, myName: draft.myName.trimmed, since: draft.since,
+                name: draft.kind == .crew ? draft.otherName.trimmed : nil, reunion: nil,
+                trackers: draft.selectedTrackers)
+            await pushPremium(corner)
+            inviteCode = try await cloud.snapshot()?.inviteCode
+            show(.invite)
+        } catch let error as CloudError {
+            errorText = error.message
+        } catch {
+            errorText = CloudError.offline.message
+        }
+    }
+
+    private func pushPremium(_ corner: UUID) async {
+        guard let until = services.subscriptionExpiry(), until > Date() else { return }
+        try? await SeniCloud.shared.setPremium(corner, until: until)
+    }
+
+    /// "Hesabım var": signed in on the first screen. With a corner, the app opens; without one,
+    /// onboarding simply continues (the account is reused at the save step).
+    func signedInFromWelcome() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            if let existing = try await SeniCloud.shared.snapshot() {
+                inviteCode = existing.inviteCode
+                return finish()
+            }
+            errorText = String(localized: "Bu hesapta henüz bir köşe yok. Hadi birlikte kuralım.")
+        } catch let error as CloudError {
+            errorText = error.message
+        } catch {
+            errorText = CloudError.offline.message
+        }
+    }
 }
 
 extension String {

@@ -40,6 +40,25 @@ targets:
         product: SeniOnboarding
       - package: SeniKit
         product: SeniPresence
+      - package: SeniKit
+        product: SeniCloud
+      - package: SeniKit
+        product: SeniStore
+      - package: SeniKit
+        product: SeniPaywall
+      - package: SeniKit
+        product: SeniHome
+      - target: SeniWidgets
+    entitlements:
+      path: App/Seni.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
+        com.apple.security.application-groups: [group.app.getseni.ios]
+        keychain-access-groups: [$(AppIdentifierPrefix)app.getseni.shared]
+        aps-environment: development
+        com.apple.developer.associated-domains: [applinks:getseni.app]
+    scheme:
+      storeKitConfiguration: App/Seni.storekit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.getseni.ios
@@ -62,7 +81,13 @@ targets:
       properties:
         UILaunchScreen:
           UIColorName: LaunchBackground
-        CFBundleLocalizations: [tr, en]
+        CFBundleLocalizations: [tr]
+        # lets the shared keychain group be built at runtime (SessionStore)
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
+        CFBundleURLTypes:
+          - CFBundleURLName: app.getseni.ios
+            CFBundleURLSchemes: [seni]
+        UIBackgroundModes: [remote-notification]
         # Presence (SeniPresence). Asked only after the value is shown, never at launch.
         # Home geofencing needs no UIBackgroundModes: with Always access iOS relaunches the app on a crossing.
         NSLocationWhenInUseUsageDescription: 'Evine gelip gittiğini anlamak için konumun yalnızca telefonunda kullanılır. Sevdiklerin sadece "Evde" ya da "Dışarıda" görür, tam konumunu asla görmez.'
@@ -70,3 +95,36 @@ targets:
         NSMotionUsageDescription: 'Yolda olduğunu (arabada, bisiklette, yürürken) anlamak için. Hareket verin telefonundan çıkmaz; sevdiklerin sadece "Yolda" görür.'
         NSAlarmKitUsageDescription: 'seni''de kurduğun uyandırma alarmlarını çalabilmek ve sevdiklerine "alarmına 7 dk var" gösterebilmek için.'
 
+
+  SeniWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets/Sources
+    dependencies:
+      - package: SeniKit
+        product: SeniCore
+      - package: SeniKit
+        product: SeniDesign
+      - package: SeniKit
+        product: SeniCloud
+    entitlements:
+      path: Widgets/SeniWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.getseni.ios]
+        keychain-access-groups: [$(AppIdentifierPrefix)app.getseni.shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.getseni.ios.widgets
+        PRODUCT_NAME: SeniWidgets
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: seni
+        SKIP_INSTALL: YES
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: seni
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

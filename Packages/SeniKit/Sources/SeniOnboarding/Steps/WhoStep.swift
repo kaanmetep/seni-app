@@ -62,14 +62,18 @@ struct WhoStep: View {
                 Spacer(minLength: 12)
             }
         } aside: {
-            // TODO(auth): sign in for people who already have an account
-            TextAction("Hesabım var") { isSignInPending = true }
+            HStack(spacing: 18) {
+                TextAction("Davetim var") {
+                    withAnimation(Motion.ease(0.5)) { model.isJoining = true }
+                }
+                TextAction("Hesabım var") { isSignInPending = true }
+            }
         } action: {
             GoButton(action: model.goNext)
         }
         .onAppear { model.openingPlayed = true }
-        .alert("Giriş çok yakında burada.", isPresented: $isSignInPending) {
-            Button("Tamam", role: .cancel) {}
+        .sheet(isPresented: $isSignInPending) {
+            SignInSheet(model: model)
         }
     }
 

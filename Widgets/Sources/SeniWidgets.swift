@@ -1,0 +1,345 @@
+import AppIntents
+import SeniCloud
+import SeniCore
+import SeniDesign
+import SwiftUI
+import WidgetKit
+
+@main
+struct SeniWidgets: WidgetBundle {
+    init() { Typography.registerFonts() }
+
+    var body: some Widget {
+        StatusWidget()
+        DaysWidget()
+        CountdownWidget()
+        ScoreWidget()
+        DistanceWidget()
+    }
+}
+
+// MARK: - Timeline
+
+struct CornerEntry: TimelineEntry {
+    let date: Date
+    let snapshot: CornerSnapshot?
+}
+
+/// Reads the snapshot the app cached, then tries a fresh one from the server (the widget shares
+/// the app's session through the keychain group). Refreshes every 15 minutes; pushes and app
+/// actions reload it sooner.
+struct CornerProvider: TimelineProvider {
+    func placeholder(in context: Context) -> CornerEntry { CornerEntry(date: Date(), snapshot: .sample) }
+
+    func getSnapshot(in context: Context, completion: @escaping (CornerEntry) -> Void) {
+        completion(CornerEntry(date: Date(), snapshot: context.isPreview ? (SnapshotCache.load() ?? .sample) : SnapshotCache.load()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<CornerEntry>) -> Void) {
+        Task {
+            let fresh = try? await SeniCloud.shared.snapshot()
+            let snap = fresh ?? SnapshotCache.load()
+            let now = Date()
+            // a few entries so "12 dk'dır" keeps counting between refreshes
+            let entries = (0..<4).map { CornerEntry(date: now.addingTimeInterval(Double($0) * 300), snapshot: snap) }
+            completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60))))
+        }
+    }
+}
+
+// MARK: - Intent
+
+/// The heart on the medium widget: sends "özledim" / "dürt" / "herkesi çağır" without opening the app.
+struct SendNudgeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Özledim gönder"
+    static let description = IntentDescription("Köşendekilere tek dokunuşla haber verir.")
+
+    func perform() async throws -> some IntentResult {
+        guard let snap = SnapshotCache.load() else { return .result() }
+        let kind = snap.kind == .love ? "miss" : (snap.kind == .bff ? "poke" : "call")
+        try? await SeniCloud.shared.sendNudge(snap.id, kind: kind)
+        return .result()
+    }
+}
+
+// MARK: - Shared look
+
+/// Aged black with the corner's light leaking in from the top corner.
+struct WidgetBackdrop: View {
+    let kind: ConnectionKind
+    var body: some View {
+        ZStack {
+            Palette.background
+            RadialGradient(colors: [kind.tint.bloom.color.opacity(0.28), .clear], center: .topLeading,
+                           startRadius: 0, endRadius: 190)
+        }
+    }
+}
+
+private struct Caption: View {
+    let text: String
+    var body: some View {
+        Text(verbatim: text.uppercased(with: Locale(identifier: "tr_TR")))
+            .font(.system(size: 9.5, weight: .medium))
+            .tracking(1.8)
+            .foregroundStyle(Palette.ink.opacity(0.7))
+            .lineLimit(1)
+    }
+}
+
+private struct OpenAppHint: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Wordmark(size: 18)
+            Text("Köşeni görmek için uygulamayı aç.")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Palette.mute)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+    }
+}
+
+private func ago(_ date: Date?, now: Date) -> String {
+    guard let date else { return "" }
+    let mins = max(Int(now.timeIntervalSince(date) / 60), 0)
+    if mins < 1 { return String(localized: "şimdi") }
+    if mins < 60 { return String(localized: "\(mins) dk") }
+    if mins < 1440 { return String(localized: "\(mins / 60) sa") }
+    return String(localized: "\(mins / 1440) gün")
+}
+
+// MARK: - Status
+
+struct StatusWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "status", provider: CornerProvider()) { entry in
+            StatusWidgetView(entry: entry)
+        }
+        .configurationDisplayName("Durum")
+        .description("Ne yaptığını gör: evde, yolda, uyuyor.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct StatusWidgetView: View {
+    let entry: CornerEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        Group {
+            if let snap = entry.snapshot {
+                switch family {
+                case .systemMedium: medium(snap)
+                case .accessoryRectangular: rectangular(snap)
+                case .accessoryInline: inline(snap)
+                default: small(snap)
+                }
+            } else {
+                OpenAppHint()
+            }
+        }
+        .containerBackground(for: .widget) { WidgetBackdrop(kind: entry.snapshot?.kind ?? .love) }
+        .environment(\.neonTint, entry.snapshot?.kind.tint ?? .rose)
+    }
+
+    private func tile(_ m: CornerSnapshot.Member?, snap: CornerSnapshot, dim: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Caption(text: m?.name ?? (snap.kind == .crew ? "Grup" : "O"))
+            StatusLook.icon(m?.status?.state).view
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .padding(.vertical, 8)
+            Text(verbatim: StatusLook.title(m?.status?.state))
+                .font(Typography.serif(21))
+                .tracking(-0.3)
+                .foregroundStyle(Palette.ink.opacity(dim ? 0.5 : 1))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(verbatim: m?.status.map { ago($0.since, now: entry.date) } ?? String(localized: "davet bekliyor"))
+                .font(.system(size: 10.5))
+                .foregroundStyle(Palette.ink.opacity(0.6))
+                .lineLimit(1)
+        }
+    }
+
+    private func small(_ snap: CornerSnapshot) -> some View {
+        tile(snap.partner, snap: snap, dim: snap.partner == nil)
+            .widgetURL(URL(string: "seni://home"))
+    }
+
+    private func medium(_ snap: CornerSnapshot) -> some View {
+        HStack(spacing: 16) {
+            tile(snap.partner, snap: snap, dim: snap.partner == nil)
+            Rectangle().fill(Palette.hairline).frame(width: 1).padding(.vertical, 4)
+            VStack(alignment: .leading, spacing: 0) {
+                tile(snap.myself, snap: snap)
+                if !snap.isWaitingForOthers {
+                    Button(intent: SendNudgeIntent()) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "heart.fill").font(.system(size: 10))
+                                .foregroundStyle(snap.kind.tint.mark.color)
+                                .shadow(color: snap.kind.tint.glow.color, radius: 4)
+                            Text(verbatim: snap.kind == .love ? String(localized: "Özledim") :
+                                    (snap.kind == .bff ? String(localized: "Dürt") : String(localized: "Çağır")))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Palette.ink)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 6)
+                }
+            }
+        }
+    }
+
+    private func rectangular(_ snap: CornerSnapshot) -> some View {
+        let m = snap.partner
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: m?.name ?? "seni").font(.system(size: 12, weight: .semibold)).widgetAccentable()
+            Text(verbatim: StatusLook.title(m?.status?.state)).font(Typography.serif(17))
+            Text(verbatim: m?.status.map { ago($0.since, now: entry.date) } ?? "").font(.system(size: 11))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func inline(_ snap: CornerSnapshot) -> some View {
+        let m = snap.partner
+        return Text(verbatim: "\(m?.name ?? "seni") · \(StatusLook.title(m?.status?.state))")
+    }
+}
+
+// MARK: - Numbers
+
+/// One big serif number with its line, the house way (number, unit, a short neon underline).
+private struct NumberFace: View {
+    let top: String
+    let number: String
+    let unit: String?
+    let kind: ConnectionKind
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: top)
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.ink.opacity(0.65))
+                .lineLimit(2)
+            Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(verbatim: number)
+                    .font(Typography.serif(44))
+                    .tracking(-1.4)
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                if let unit {
+                    Text(verbatim: unit).font(.system(size: 11)).foregroundStyle(Palette.ink.opacity(0.6))
+                }
+            }
+            Capsule()
+                .fill(kind.tint.mark.color)
+                .frame(width: 34, height: 2)
+                .shadow(color: kind.tint.glow.color, radius: 4)
+                .padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+struct DaysWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "days", provider: CornerProvider()) { entry in
+            Group {
+                if let s = entry.snapshot {
+                    NumberFace(top: s.kind == .love ? String(localized: "Birlikte") : String(localized: "Kaç gündür"),
+                               number: "\(s.daysTogether)", unit: String(localized: "gün"), kind: s.kind)
+                } else { OpenAppHint() }
+            }
+            .containerBackground(for: .widget) { WidgetBackdrop(kind: entry.snapshot?.kind ?? .love) }
+        }
+        .configurationDisplayName("Gün sayacı")
+        .description("Kaç gündür birliktesiniz.")
+        .supportedFamilies([.systemSmall, .accessoryCircular])
+    }
+}
+
+struct CountdownWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "countdown", provider: CornerProvider()) { entry in
+            Group {
+                if let s = entry.snapshot {
+                    if let days = s.daysUntilReunion {
+                        NumberFace(top: s.kind == .love ? String(localized: "Kavuşmaya") : String(localized: "Buluşmaya"),
+                                   number: days == 0 ? String(localized: "Bugün") : "\(days)",
+                                   unit: days == 0 ? nil : String(localized: "gün"), kind: s.kind)
+                    } else {
+                        NumberFace(top: String(localized: "Kavuşma günü"), number: "–", unit: nil, kind: s.kind)
+                    }
+                } else { OpenAppHint() }
+            }
+            .containerBackground(for: .widget) { WidgetBackdrop(kind: entry.snapshot?.kind ?? .love) }
+        }
+        .configurationDisplayName("Geri sayım")
+        .description("Kavuşmaya ya da buluşmaya kaç gün kaldı.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct ScoreWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "score", provider: CornerProvider()) { entry in
+            Group {
+                if let s = entry.snapshot, let t = s.trackers.first(where: { $0.style == .versus }) {
+                    let mine = t.count(for: s.me)
+                    let theirs = s.others.map { t.count(for: $0.id) }.max() ?? 0
+                    NumberFace(top: t.title, number: "\(mine) · \(theirs)", unit: nil, kind: s.kind)
+                } else if let s = entry.snapshot {
+                    NumberFace(top: String(localized: "Skor"), number: "0 · 0", unit: nil, kind: s.kind)
+                } else { OpenAppHint() }
+            }
+            .containerBackground(for: .widget) { WidgetBackdrop(kind: entry.snapshot?.kind ?? .love) }
+        }
+        .configurationDisplayName("Kim önde")
+        .description("İlk \"kim önde\" sayacınız.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct DistanceWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "distance", provider: CornerProvider()) { entry in
+            Group {
+                if let s = entry.snapshot {
+                    if let km = s.partner?.km {
+                        NumberFace(top: String(localized: "Aranızda"),
+                                   number: km < 10 ? km.formatted(.number.precision(.fractionLength(1))) : "\(Int(km.rounded()))",
+                                   unit: "km", kind: s.kind)
+                    } else {
+                        NumberFace(top: String(localized: "Aranızda"), number: "–", unit: "km", kind: s.kind)
+                    }
+                } else { OpenAppHint() }
+            }
+            .containerBackground(for: .widget) { WidgetBackdrop(kind: entry.snapshot?.kind ?? .love) }
+        }
+        .configurationDisplayName("Mesafe")
+        .description("Aranızda kaç km var (ikiniz de açarsanız).")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+// MARK: - Sample (gallery preview)
+
+extension CornerSnapshot {
+    static var sample: CornerSnapshot {
+        let me = UUID(), other = UUID()
+        let now = Date()
+        return CornerSnapshot(
+            id: UUID(), kind: .love, name: nil, since: now.addingTimeInterval(-412 * 86400),
+            reunion: now.addingTimeInterval(12 * 86400), inviteCode: "ABCDEFGH", createdBy: me, premiumUntil: nil,
+            me: me, now: now,
+            members: [
+                .init(id: me, name: "Kaan", joinedAt: now, status: .init(state: "home", source: "auto", since: now.addingTimeInterval(-3600), updatedAt: now)),
+                .init(id: other, name: "Elif", joinedAt: now, status: .init(state: "onTheWay", source: "auto", since: now.addingTimeInterval(-720), updatedAt: now), km: 3.4),
+            ],
+            trackers: [.init(id: "poop", title: "Büyük işler", style: .versus, counts: [me.uuidString.lowercased(): 3, other.uuidString.lowercased(): 5])],
+            lastNudge: nil)
+    }
+}

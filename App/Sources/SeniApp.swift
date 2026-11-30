@@ -1,9 +1,14 @@
 import SeniDesign
+import SeniHome
 import SeniPresence
 import SwiftUI
+import UIKit
+import UserNotifications
 
 @main
 struct SeniApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var app = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -15,10 +20,54 @@ struct SeniApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(app: app)
+                .onOpenURL { app.open($0) }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL { app.open(url) }
+                }
+                .onAppear { delegate.app = app }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { PresenceEngine.shared.start() }
+            guard phase == .active else { return }
+            PresenceEngine.shared.start()
+            Task {
+                await app.reload()
+                await app.registerPushIfAllowed()
+            }
         }
+    }
+}
+
+/// Push plumbing: the device token goes to the server; a push (nudge, status change) refreshes
+/// the corner and the widgets, also in the background.
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    weak var app: AppModel?
+
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { @MainActor in app?.didRegister(token: deviceToken) }
+    }
+
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async
+        -> UIBackgroundFetchResult {
+        await app?.corner.refresh()
+        CornerModel.reloadWidgets()
+        return .newData
+    }
+
+    // show nudges while the app is open too, and refresh the screen
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
+        -> UNNotificationPresentationOptions {
+        await app?.corner.refresh()
+        return [.banner, .sound]
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        await app?.corner.refresh()
     }
 }

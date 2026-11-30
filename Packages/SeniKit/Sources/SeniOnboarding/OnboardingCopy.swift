@@ -153,7 +153,7 @@ struct OnboardingCopy {
     }
 
     var inviteSubtitle: LocalizedStringKey {
-        kind == .crew ? "Bu anahtarla beş kişiye kadar katılabilir." : "Bu anahtar yalnızca onun."
+        kind == .crew ? "Bu anahtarla beş kişi daha katılabilir." : "Bu anahtar yalnızca onun."
     }
 
     var saveSubtitle: String {
@@ -162,11 +162,11 @@ struct OnboardingCopy {
         return String(localized: "Seçimlerin hazır. Kaydet, sonra \(name) çağır.")
     }
 
-    var shareMessage: String {
-        String(localized: "seni'de bir köşe açtım. Anahtarın: \(InviteCode.display(draft.inviteCode))")
+    func shareMessage(_ code: String) -> String {
+        String(localized: "seni'de bize bir köşe açtım. Uygulamayı indir, \"Davetim var\"a dokun ve şu anahtarı yaz: \(InviteCode.display(code))")
     }
 
-    var inviteURL: URL {
-        URL(string: "https://getseni.app/j/\(draft.inviteCode)")!
+    func inviteURL(_ code: String) -> URL {
+        URL(string: "https://getseni.app/j/\(code)")!
     }
 }

@@ -42,28 +42,37 @@ struct AboutStep: View {
                 }
                 .padding(.top, 40)
 
-                HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text("\(model.daysTogether)")
-                        .font(Typography.serif(84))
-                        .tracking(-2.9)
-                        .foregroundStyle(Palette.ink)
-                        .contentTransition(.numericText())
-                    Text(model.copy.sinceResult)
-                        .font(.system(size: 14.5))
-                        .foregroundStyle(Palette.mute)
-                        .lineSpacing(3)
+                // the count is a way into the date too: tap it, the wheel opens
+                Button {
+                    focus = nil
+                    isPickingDate = true
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                        Text("\(model.daysTogether)")
+                            .font(Typography.serif(84))
+                            .tracking(-2.9)
+                            .foregroundStyle(Palette.ink)
+                            .contentTransition(.numericText())
+                        Text(model.copy.sinceResult)
+                            .font(.system(size: 14.5))
+                            .foregroundStyle(Palette.mute)
+                            .lineSpacing(3)
+                    }
+                    .padding(.top, 40)
+                    .background(alignment: .leading) {
+                        // the count sits in a little of the neon light
+                        Ellipse()
+                            .fill(tint.bloom.color)
+                            .frame(width: 220, height: 90)
+                            .blur(radius: 40)
+                            .opacity(0.16)
+                            .offset(x: -20, y: 14)
+                    }
+                    .animation(Motion.ease(0.6), value: model.daysTogether)
+                    .contentShape(Rectangle())
                 }
-                .padding(.top, 40)
-                .background(alignment: .leading) {
-                    // the count sits in a little of the neon light
-                    Ellipse()
-                        .fill(tint.bloom.color)
-                        .frame(width: 220, height: 90)
-                        .blur(radius: 40)
-                        .opacity(0.16)
-                        .offset(x: -20, y: 14)
-                }
-                .animation(Motion.ease(0.6), value: model.daysTogether)
+                .buttonStyle(PressStyle())
+                .accessibilityHint(Text("Tarihi değiştir"))
                 .rise(6)
                 Spacer()
             }

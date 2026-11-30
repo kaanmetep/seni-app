@@ -25,6 +25,9 @@ public struct PaywallView: View {
 
     @State private var subs = Subscriptions.shared
     @State private var plan: Subscriptions.Plan = .yearly
+    /// Both the buy button and the subscription watcher can report success: unlock only once,
+    /// or onboarding would step twice (past sign-in).
+    @State private var didUnlock = false
     @Environment(\.neonTint) private var tint
     @Environment(\.openURL) private var openURL
 
@@ -57,7 +60,7 @@ public struct PaywallView: View {
         .padding(.horizontal, 24)
         .background { light.ignoresSafeArea() }
         .task { await subs.loadProducts() }
-        .onChange(of: subs.isSubscribed) { _, now in if now { onUnlocked() } }
+        .onChange(of: subs.isSubscribed) { _, now in if now { unlockOnce() } }
     }
 
     // MARK: Copy
@@ -264,6 +267,12 @@ public struct PaywallView: View {
         let outcome = await subs.purchase(plan)
         guard outcome == .purchased else { return }
         if wasTrial { await TrialReminder.schedule() }
+        unlockOnce()
+    }
+
+    private func unlockOnce() {
+        guard !didUnlock else { return }
+        didUnlock = true
         onUnlocked()
     }
 }

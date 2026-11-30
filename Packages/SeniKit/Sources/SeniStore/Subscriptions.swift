@@ -70,6 +70,14 @@ public final class Subscriptions {
             activePlan = .yearly
             return
         }
+        // a dev build "bought" without App Store products (see purchase): keep it across launches
+        if let until = UserDefaults.standard.object(forKey: Self.debugFakeKey) as? Date, until > Date() {
+            let previous = activeUntil
+            activeUntil = until
+            activePlan = .yearly
+            if until > (previous ?? .distantPast) { onRenewal?(until) }
+            return
+        }
         #endif
         var best: (Date, Plan)?
         for await result in Transaction.currentEntitlements {
@@ -85,7 +93,21 @@ public final class Subscriptions {
 
     public enum PurchaseOutcome: Sendable { case purchased, cancelled, pending, failed }
 
+    #if DEBUG
+    private static let debugFakeKey = "seni.debug.fakePremiumUntil"
+    #endif
+
     public func purchase(_ plan: Plan) async -> PurchaseOutcome {
+        #if DEBUG
+        // Dev builds installed outside Xcode have no StoreKit products (they don't exist in App Store
+        // Connect yet): act as if the trial started, so the rest of the app can be used. Never in Release.
+        if products[plan] == nil {
+            UserDefaults.standard.set(Date().addingTimeInterval(3 * 86400), forKey: Self.debugFakeKey)
+            lastError = nil
+            await refreshEntitlement()
+            return .purchased
+        }
+        #endif
         guard let product = products[plan] else {
             lastError = "Plan şu an yüklenemedi. Birazdan tekrar dene."
             return .failed

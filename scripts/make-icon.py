@@ -94,7 +94,8 @@ background:radial-gradient(80% 55% at 0% 112%,rgba({bloom_rgb},.28),transparent 
 
 def page_v2(name):
     """The AAA pass: a bigger, thicker neon tube (white-hot core, specular edge, glow, bloom) on a
-    wall it lights. (A glass-floor reflection was tried and dropped: it fought the heart.)"""
+    dark wall. (Tried and dropped: a glass-floor reflection, a lit wall and a cast shadow;
+    each fought the heart or vanished at icon size.)"""
     segments, cx, cy = FIGURES[name]
     core, glow, bloom, bloom_rgb = TINTS[name]
     S = 2.05; ox = 512 - cx*S; oy = 470 - cy*S
@@ -117,7 +118,6 @@ def page_v2(name):
     reflection = (f'<g mask="url(#m)"><g opacity=".15" filter="url(#rb)" '
                   f'transform="translate(0 {2*horizon}) scale(1 -1)">{tube_svg}</g></g>')
     return f'''<!doctype html><body style="margin:0;width:1024px;height:1024px;overflow:hidden;background:
-radial-gradient(46% 34% at 50% {horizon/10.24 - 2:.1f}%,rgba({bloom_rgb},.20),transparent 72%),
 linear-gradient(180deg,#1C1417 0%,#120E10 55%,#090708 100%)">
 <svg width="1024" height="1024" viewBox="0 0 1024 1024"><defs>{''.join(defs)}</defs>
 {tube_svg}</svg></body>'''

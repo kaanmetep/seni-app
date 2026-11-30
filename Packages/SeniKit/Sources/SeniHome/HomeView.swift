@@ -1,3 +1,4 @@
+#if os(iOS)
 import SeniCloud
 import SeniCore
 import SeniDesign
@@ -348,3 +349,4 @@ struct WaitingBlock: View {
         }
     }
 }
+#endif

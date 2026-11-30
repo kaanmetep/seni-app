@@ -11,6 +11,10 @@ struct SaveStep: View {
     var body: some View {
         StepScaffold(model: model, showsWordmark: true) {
             VStack(alignment: .leading, spacing: 0) {
+                ThreadMark(model.draft.kind.figure, delay: 0.2, duration: 1.6, width: 3.6)
+                    .padding(.horizontal, -28)
+                    .padding(.top, 10)
+                    .rise(0)
                 Spacer()
                 Title("Köşeni\nkaydet.", size: 52)
                     .rise(1)

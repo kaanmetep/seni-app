@@ -172,7 +172,21 @@ struct StatusWidgetView: View {
             Rectangle().fill(Palette.hairline).frame(width: 1).padding(.vertical, 4)
             VStack(alignment: .leading, spacing: 0) {
                 tile(snap.myself, snap: snap)
-                if !snap.isWaitingForOthers {
+                if let n = snap.lastNudge, entry.date.timeIntervalSince(n.at) < 3 * 3600, let from = snap.member(n.from) {
+                    // they just missed you: the heart glows with their name
+                    HStack(spacing: 5) {
+                        Image(systemName: "heart.fill").font(.system(size: 10))
+                            .foregroundStyle(snap.kind.tint.mark.color)
+                            .shadow(color: snap.kind.tint.glow.color, radius: 5)
+                            .shadow(color: snap.kind.tint.bloom.color.opacity(0.7), radius: 10)
+                        Text(verbatim: nudgeLine(n, from: from.name))
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(Palette.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .padding(.top, 6)
+                } else if !snap.isWaitingForOthers {
                     Button(intent: SendNudgeIntent()) {
                         HStack(spacing: 6) {
                             Image(systemName: "heart.fill").font(.system(size: 10))
@@ -189,6 +203,11 @@ struct StatusWidgetView: View {
                 }
             }
         }
+    }
+
+    private func nudgeLine(_ n: CornerSnapshot.Nudge, from name: String) -> String {
+        let verb = n.kind == "miss" ? String(localized: "seni özledi") : (n.kind == "poke" ? String(localized: "dürttü") : String(localized: "çağırıyor"))
+        return "\(name) \(verb) · \(ago(n.at, now: entry.date))"
     }
 
     private func rectangular(_ snap: CornerSnapshot) -> some View {

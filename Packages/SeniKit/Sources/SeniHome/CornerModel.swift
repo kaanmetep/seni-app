@@ -1,8 +1,10 @@
+#if os(iOS)
 import Foundation
 import Observation
 import SeniCloud
 import SeniCore
 import SeniDesign
+import SeniPresence
 import SwiftUI
 #if canImport(WidgetKit)
 import WidgetKit
@@ -90,6 +92,10 @@ public final class CornerModel {
 
     public func setStatus(_ state: PresenceState) async {
         mutateMe { $0.status = CornerSnapshot.Status(state: state.rawValue, source: "manual", since: Date(), updatedAt: Date()) }
+        // tell the on-device engine too, so the next automatic sync doesn't undo the choice
+        #if os(iOS)
+        PresenceEngine.shared.setManual(state)
+        #endif
         do {
             try await cloud.setStatus(state, source: .manual)
         } catch let error as CloudError {
@@ -214,3 +220,4 @@ public final class CornerModel {
         #endif
     }
 }
+#endif

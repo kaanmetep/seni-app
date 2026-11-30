@@ -1,3 +1,4 @@
+#if os(iOS)
 import SeniCloud
 import SeniCore
 import SeniDesign
@@ -251,3 +252,4 @@ struct DatePickSheet: View {
         .preferredColorScheme(.dark)
     }
 }
+#endif

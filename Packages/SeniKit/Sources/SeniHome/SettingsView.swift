@@ -1,3 +1,4 @@
+#if os(iOS)
 import SeniCloud
 import SeniCore
 import SeniDesign
@@ -357,3 +358,4 @@ struct TrackerEditor: View {
         }
     }
 }
+#endif

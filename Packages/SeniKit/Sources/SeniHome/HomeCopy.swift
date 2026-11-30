@@ -1,3 +1,4 @@
+#if os(iOS)
 import Foundation
 import SeniCloud
 import SeniCore
@@ -88,3 +89,4 @@ enum HomeCopy {
 
     static func steps(_ n: Int) -> String { n.formatted(.number.grouping(.automatic)) }
 }
+#endif

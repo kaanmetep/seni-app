@@ -1,3 +1,4 @@
+#if os(iOS)
 import SeniCore
 import SeniDesign
 import SeniStore
@@ -300,3 +301,4 @@ enum TrialReminder {
         try? await center.add(UNNotificationRequest(identifier: "trial-reminder", content: content, trigger: trigger))
     }
 }
+#endif

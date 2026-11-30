@@ -43,6 +43,8 @@ Packages/SeniKit/                Everything else, as a local Swift package with 
     PhraseReveal.swift           A sentence arriving word group by word group at reading pace (+ timing, FlowLayout).
     PhoneMock.swift              Line-language iPhone (titanium edge, island, status bar, tinted wallpaper); screen laid out at 393×852 and scaled.
     WidgetPieces.swift           In-app renderings of widgets (StatusTile, PairWidget, NumberWidget).
+    Tile.swift                   Tiles (post-paywall language): TileSurface (soft surface lit from above, optional tint glow),
+                                 `.tile()`, TileCaption, TileChip, TilePressStyle, RoundIconButton.
     Resources/                   Fonts (OFL) + grain.png.
   Sources/SeniPresence/          On-device status detection. Depends on SeniCore only. Everything is `#if os(iOS)`.
     PresenceEngine.swift         @MainActor singleton: detectors → signals → resolver → `status`; `onPublish` + TODO(backend).
@@ -61,6 +63,16 @@ Packages/SeniKit/                Everything else, as a local Swift package with 
     Steps/                       One file per screen: Who, Hero, Trackers, About, Preview, (paywall injected), Save, Invite, SignInSheet.
     JoinFlow.swift               "Davet kodum var": key → "Kaan seni bekliyor." → name → Apple → joined.
     AppleSignIn.swift            Sign in with Apple button + nonce; DEBUG `-seniTestUser email pw` uses a test account.
+  Sources/SeniHome/              Everything after onboarding (no "köşe" in the UI; code still says corner).
+    HomeView.swift               Bento home: header (names, date, settings button) → hero tile → small tiles paired in
+                                 order (lone last one goes wide) → "Sayaçları düzenle". Owns every sheet.
+    HomeTiles.swift              PartnerTile, CrewTile (people grid + free seat), InviteTile (waiting), MeTile, HeartTile
+                                 (tap = özledim/dürt/çağır, hold 0.55 s = kalp atışı), DaysTile, CountdownTile, VersusTile
+                                 (tap +1 / hold −1), DistanceTile, StepsTile (one-tap "Paylaş").
+    Sheets.swift                 SheetHeader, `.seniSheet()`, StatusPicker, DatePickSheet.
+    SettingsView.swift           Profile tile + grouped tile rows; TextEditSheet, AlarmSheet, TrackerEditor.
+    CornerModel.swift            Live snapshot + all actions (optimistic). HomeCopy.swift = every home sentence.
+    Fixtures.swift               DEBUG local snapshots for `-seniFixture`.
   Tests/SeniCoreTests/           Unit tests for SeniCore (PresenceTests = resolver rules, alarm times).
 scripts/                         generate.sh, run-sim.sh, run-device.sh, test.sh, make-icons.sh (all 3 icons from the mark geometry)
 ```
@@ -87,6 +99,9 @@ scripts/                         generate.sh, run-sim.sh, run-device.sh, test.sh
 - `scripts/test.sh` unit tests · `python3 -I scripts/backend-test.py` backend E2E (RLS, invites, capacity…)
 - `scripts/sql.sh <file>` / `scripts/sql.sh -e "select …"` run SQL on Supabase (needs Secrets/supabase.env)
 - Simulator E2E: `xcrun simctl launch booted app.getseni.ios -seniTestUser <email> <pw> -seniFakePremium` (test users in Secrets/test-users.env)
+- Debug: `-seniFixture <pair|waiting|crew3|crew6|long|empty|reunionToday|noLocation|bff|locked>` opens home (or the
+  lapsed paywall) on a local snapshot, no network. `-seniSignIn` + `-seniTestUser email pw` signs that test user in at
+  launch (switches users).
 - Debug: launch with `-seniStep N` (OnboardingStep raw value) to open straight on a screen, e.g. `xcrun simctl launch booted app.getseni.ios -seniStep 4`
 
 ## Not built yet

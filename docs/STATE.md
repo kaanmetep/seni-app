@@ -42,7 +42,7 @@ Name **seni** (always lowercase in the UI), domain getseni.app (not bought yet),
    and unlit. Last cell "Kendin yaz" (pen). The sheet fades out under the title and above the bottom row.
 4. **About** ("Biraz sizden bahsedelim.", 02 — 02): names side by side joined by a Caslon "&", date below, big day
    count in a faint tint bloom. No subtitles on either screen (Kaan: title alone is enough).
-5. **Preview** ("İşte köşeniz."): Evde / Dışarıda line drawings (NeonUnderline on the chosen one), a LiveDot note
+5. **Preview**: Evde / Dışarıda line drawings (NeonUnderline on the chosen one), a LiveDot note
    "Gerçekte konumunla kendiliğinden değişir.", and a `PhoneMock` rising from below (top half visible, fades into
    the dark behind the bottom row) whose home screen shows the real-size widgets; choosing Evde/Dışarıda changes
    the user's tile live. Bottom-left still offers the per-mode app icon.
@@ -107,3 +107,7 @@ Repo: github.com/kaanmetep/seni-app (main, pushed at every step).
 
 ## Not built yet
 Android, English, server-side receipt verification, analytics.
+
+## After the paywall (redesigned 2026-12-01, see docs/NIGHT.md "Night 2")
+Tiles everywhere after the paywall; bento home with everything one tap away; settings as grouped tiles.
+"köşe" is gone from everything user-facing (code still says corner).

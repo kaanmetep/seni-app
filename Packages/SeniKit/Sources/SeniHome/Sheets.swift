@@ -42,8 +42,10 @@ extension View {
     /// Scrolling content fades out under the sheet's grabber.
     func sheetTopFade() -> some View {
         overlay(alignment: .top) {
-            LinearGradient(colors: [Palette.background, Palette.background.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 22)
+            LinearGradient(stops: [.init(color: Palette.background, location: 0), .init(color: Palette.background, location: 0.45),
+                                   .init(color: Palette.background.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 44)
+                .ignoresSafeArea()
                 .allowsHitTesting(false)
         }
     }

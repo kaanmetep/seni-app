@@ -374,7 +374,8 @@ struct HeartTile: View {
             ThreadMark(snapshot.kind.figure, writesIn: false, width: 2.4, respondsToTouch: true)
                 .frame(height: 60)
                 .padding(.horizontal, -4)
-                .offset(y: -14)
+                // the figure's tail runs left; nudge it so the heart itself sits in the middle
+                .offset(x: 14, y: -14)
                 .scaleEffect(isPressing ? (holdArmed ? 1.06 : 0.97) : 1)
                 .animation(Motion.ease(holdArmed ? 0.9 : 0.3), value: isPressing)
                 .animation(Motion.ease(0.9), value: holdArmed)

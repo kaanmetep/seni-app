@@ -12,6 +12,15 @@ final class SeniCoreTests: XCTestCase {
         XCTAssertEqual(TurkishSuffix.accusative(" İpek "), "İpek'i")
     }
 
+    func testComitative() {
+        XCTAssertEqual(TurkishSuffix.comitative("Ece"), "Ece'yle")
+        XCTAssertEqual(TurkishSuffix.comitative("Kaan"), "Kaan'la")
+        XCTAssertEqual(TurkishSuffix.comitative("Umut"), "Umut'la")
+        XCTAssertEqual(TurkishSuffix.comitative("Deniz"), "Deniz'le")
+        XCTAssertEqual(TurkishSuffix.comitative("Gül"), "Gül'le")
+        XCTAssertEqual(TurkishSuffix.comitative("Burcu"), "Burcu'yla")
+    }
+
     func testDayCount() {
         let cal = Calendar(identifier: .gregorian)
         let start = cal.date(from: DateComponents(year: 2025, month: 10, day: 14))!

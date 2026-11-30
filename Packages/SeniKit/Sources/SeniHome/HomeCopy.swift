@@ -2,6 +2,7 @@
 import Foundation
 import SeniCloud
 import SeniCore
+import SeniDesign
 
 /// Every kind- and name-dependent sentence on the home screen.
 enum HomeCopy {
@@ -12,20 +13,51 @@ enum HomeCopy {
         return "\(me) & \(other)"
     }
 
-    static func daysLine(_ s: CornerSnapshot) -> String {
+    /// The caption on the days tile.
+    static func daysCaption(_ kind: ConnectionKind) -> String {
+        switch kind {
+        case .love: String(localized: "Birlikte")
+        case .bff: String(localized: "Arkadaşlık")
+        case .crew: String(localized: "Bir arada")
+        }
+    }
+
+    /// Under the big day count: "14 Ekim 2025'ten beri", or "3 yıl 85 gün" once it's past a year.
+    static func daysDetail(_ s: CornerSnapshot) -> String {
         let n = s.daysTogether
-        switch s.kind {
-        case .love: return String(localized: "\(n) gündür birlikte.")
-        case .bff: return String(localized: "\(n) gündür arkadaş.")
-        case .crew: return String(localized: "\(n) gündür bir arada.")
+        if n >= 365 {
+            let years = n / 365, days = n % 365
+            return days == 0 ? String(localized: "tam \(years) yıl") : String(localized: "\(years) yıl \(days) gün")
+        }
+        return String(localized: "\(s.since.formatted(.dateTime.day().month(.wide).year())) itibarıyla")
+    }
+
+    static func countdownCaption(_ kind: ConnectionKind) -> String {
+        kind == .love ? String(localized: "Kavuşmaya") : String(localized: "Buluşmaya")
+    }
+
+    /// What the heart does, as a verb on its tile.
+    static func heartVerb(_ kind: ConnectionKind) -> String {
+        switch kind {
+        case .love: String(localized: "Özledim")
+        case .bff: String(localized: "Dürt")
+        case .crew: String(localized: "Herkesi çağır")
         }
     }
 
     static func heartHint(_ kind: ConnectionKind) -> String {
         switch kind {
-        case .love: String(localized: "Dokun, özlediğini bilsin. Basılı tut, kalbin atsın.")
-        case .bff: String(localized: "Dokun, dürt. Basılı tut, kalbin atsın.")
-        case .crew: String(localized: "Dokun, herkesi çağır.")
+        case .love, .bff: String(localized: "basılı tut: kalp atışı")
+        case .crew: String(localized: "dokun, herkese gitsin")
+        }
+    }
+
+    static func heartSent(_ kind: ConnectionKind, heartbeat: Bool) -> String {
+        if heartbeat { return String(localized: "kalbin gitti") }
+        switch kind {
+        case .love: return String(localized: "özlediğini biliyor")
+        case .bff: return String(localized: "dürtüldü")
+        case .crew: return String(localized: "herkes çağrıldı")
         }
     }
 
@@ -88,11 +120,26 @@ enum HomeCopy {
     }
 
     static func shareMessage(_ s: CornerSnapshot) -> String {
-        String(localized: "seni'de bize bir köşe açtım. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu kodu yaz: \(InviteCode.display(s.inviteCode))")
+        String(localized: "seni'de seni bekliyorum. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu anahtarı yaz: \(InviteCode.display(s.inviteCode))")
     }
 
     static func inviteURL(_ s: CornerSnapshot) -> URL { URL(string: "https://getseni.app/j/\(s.inviteCode)")! }
 
-    static func steps(_ n: Int) -> String { n.formatted(.number.grouping(.automatic)) }
+    static func steps(_ n: Int) -> String { n.formatted(.number.grouping(.automatic).locale(Locale(identifier: "tr_TR"))) }
+
+    static func km(_ km: Double) -> String {
+        km < 10 ? km.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "tr_TR"))) : "\(Int(km.rounded()))"
+    }
+
+    /// "Pazartesi, 30 Kasım" under the names.
+    static func today(_ date: Date = Date()) -> String {
+        date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "tr_TR")))
+    }
+
+    /// "Yolda" etc. with the waiting-for-a-first-status fallback.
+    static func statusTitle(_ m: CornerSnapshot.Member?) -> String {
+        guard let state = m?.status?.state else { return String(localized: "Henüz yok") }
+        return StatusLook.title(state)
+    }
 }
 #endif

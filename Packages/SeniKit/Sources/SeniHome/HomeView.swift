@@ -4,20 +4,17 @@ import SeniCore
 import SeniDesign
 import SwiftUI
 
-/// The corner, after onboarding. Top to bottom:
-///   names + days together
-///   the other person, big (their drawing, their status, how long, how far)
-///   me, one quiet line with "Değiştir"
-///   the heart: tap to say "özledim" (dürt / herkesi çağır)
-///   the contact sheet of trackers, live
-/// Waiting for the other person: the key and a share button take their place.
+/// Home: a compact bento of soft tiles, everything one tap away.
+///   names + today                                   [settings]
+///   ┌──────────── the other person (or the group, or the invite) ────────────┐
+///   ┌──── me: status, tap to change ────┐ ┌──── the heart: tap / hold ────┐
+///   ┌──── days together ────┐ ┌──── countdown, tap for the date ────┐
+///   ┌──── trackers: tap +1, hold −1 · distance · steps ────┐ …
+///   ┌──────────── edit trackers ────────────┐
+/// Small tiles pair up in order; a lone one at the end becomes a wide tile.
 public struct HomeView: View {
     @Bindable var model: CornerModel
-    @State private var showsStatusPicker = false
-    @State private var showsSettings = false
-    @State private var reunionPicker = false
-    @State private var sentBeat = 0
-    @State private var pressStart: Date?
+    @State private var sheet: HomeSheet?
     @Environment(\.scenePhase) private var scenePhase
 
     public init(model: CornerModel) { self.model = model }
@@ -39,195 +36,6 @@ public struct HomeView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.startLive() } else { model.stopLive() }
         }
-        .sheet(isPresented: $showsStatusPicker) {
-            StatusPicker(current: model.snapshot?.myself?.status?.state) { state in
-                Task { await model.setStatus(state) }
-            }
-            .environment(\.neonTint, model.kind.tint)
-        }
-        .sheet(isPresented: $showsSettings) {
-            SettingsView(model: model)
-                .environment(\.neonTint, model.kind.tint)
-        }
-        .sheet(isPresented: $reunionPicker) {
-            DatePickSheet(title: reunionTitle, date: model.snapshot?.reunion ?? Date().addingTimeInterval(14 * 86400),
-                          range: Date()...Date().addingTimeInterval(5 * 365 * 86400),
-                          onClear: model.snapshot?.reunion == nil ? nil : { Task { await model.setReunion(nil) } }) { date in
-                Task { await model.setReunion(date) }
-            }
-        }
-    }
-
-    private var reunionTitle: LocalizedStringKey {
-        model.kind == .love ? "Kavuşma günü" : "Buluşma günü"
-    }
-
-    // MARK: Layout
-
-    private func content(_ snap: CornerSnapshot) -> some View {
-        VStack(spacing: 0) {
-            topBar
-                .padding(.horizontal, 28)
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    header(snap)
-                        .rise(0)
-                    if snap.isWaitingForOthers {
-                        WaitingBlock(snapshot: snap)
-                            .padding(.top, 34)
-                            .rise(1)
-                    } else if snap.kind == .crew {
-                        CrewStrip(snapshot: snap)
-                            .padding(.top, 30)
-                            .rise(1)
-                    } else if let partner = snap.partner {
-                        PartnerBlock(member: partner, now: snap.now)
-                            .padding(.top, 30)
-                            .rise(1)
-                    }
-                    meLine(snap)
-                        .padding(.top, 26)
-                        .rise(2)
-                    if !snap.isWaitingForOthers {
-                        heart(snap)
-                            .padding(.top, 18)
-                            .rise(3)
-                    }
-                    if !snap.trackers.isEmpty {
-                        TrackerSheet(snapshot: snap, onBump: { id, delta in Task { await model.bump(id, delta: delta) } },
-                                     onPickReunion: { reunionPicker = true })
-                            .padding(.top, 26)
-                            .rise(4)
-                    }
-                    Spacer(minLength: 40)
-                }
-                .padding(.horizontal, 28)
-            }
-            .refreshable { await model.refresh() }
-        }
-        .overlay(alignment: .bottom) {
-            if let notice = model.notice {
-                Text(verbatim: notice)
-                    .font(Typography.small)
-                    .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .background(Capsule().fill(Palette.surface.opacity(0.95)))
-                    .padding(.bottom, 24)
-                    .transition(.opacity.combined(with: .offset(y: 8)))
-            }
-        }
-    }
-
-    private var topBar: some View {
-        HStack {
-            Button { showsSettings = true } label: {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 16, weight: .light))
-                    .foregroundStyle(Palette.mute)
-                    .frame(width: 44, height: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel(Text("Ayarlar"))
-            Spacer()
-            Wordmark(size: 21)
-        }
-        .frame(height: 44)
-    }
-
-    private func header(_ snap: CornerSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: HomeCopy.title(snap))
-                .displayStyle(40)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
-            Text(verbatim: HomeCopy.daysLine(snap))
-                .font(Typography.body)
-                .foregroundStyle(Palette.mute)
-                .contentTransition(.numericText())
-        }
-        .padding(.top, 10)
-    }
-
-    private func meLine(_ snap: CornerSnapshot) -> some View {
-        let status = snap.myself?.status
-        return Button { showsStatusPicker = true } label: {
-            HStack(spacing: 14) {
-                StatusLook.icon(status?.state).view
-                    .frame(width: 44)
-                    .opacity(0.9)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Sen").captionStyle()
-                    HStack(spacing: 6) {
-                        Text(verbatim: StatusLook.title(status?.state))
-                            .font(Typography.serif(19))
-                            .foregroundStyle(Palette.ink)
-                        if status?.isAuto == true {
-                            Text("otomatik").font(.system(size: 12)).foregroundStyle(Palette.mute)
-                        }
-                    }
-                }
-                Spacer()
-                Text("Değiştir")
-                    .font(Typography.small)
-                    .foregroundStyle(Palette.ink)
-                    .padding(.bottom, 3)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
-            }
-            .padding(.vertical, 14)
-            .overlay(alignment: .top) { Hairline() }
-            .overlay(alignment: .bottom) { Hairline() }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-    }
-
-    private func heart(_ snap: CornerSnapshot) -> some View {
-        VStack(spacing: 6) {
-            ThreadMark(snap.kind.figure, writesIn: false, width: 3.6, respondsToTouch: true)
-                .frame(height: 120)
-                .padding(.horizontal, -28)
-                // one gesture for both: a short touch = özledim, holding = kalp atışı.
-                // Moving the finger (scrolling) sends nothing.
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { _ in if pressStart == nil { pressStart = Date() } }
-                        .onEnded { value in
-                            defer { pressStart = nil }
-                            guard let start = pressStart,
-                                  abs(value.translation.width) < 12, abs(value.translation.height) < 12 else { return }
-                            let held = Date().timeIntervalSince(start) >= 0.55
-                            sentBeat += 1
-                            if held { Haptics.heartbeat() }
-                            Task { await model.sendNudge(heartbeat: held) }
-                        }
-                )
-                .keyframeAnimator(initialValue: CGFloat(1), trigger: model.receivedBeat) { content, scale in
-                    content.scaleEffect(scale)
-                } keyframes: { _ in
-                    KeyframeTrack {
-                        CubicKeyframe(1.06, duration: 0.12)
-                        CubicKeyframe(0.99, duration: 0.14)
-                        CubicKeyframe(1.03, duration: 0.12)
-                        CubicKeyframe(1, duration: 0.45)
-                    }
-                }
-            Text(verbatim: HomeCopy.heartHint(snap.kind))
-                .font(Typography.small)
-                .foregroundStyle(Palette.mute)
-                .multilineTextAlignment(.center)
-            if let nudge = snap.lastNudge, let from = snap.member(nudge.from) {
-                Text(verbatim: HomeCopy.lastNudge(nudge, from: from.name, now: snap.now))
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Palette.ink.opacity(0.75))
-                    .padding(.top, 2)
-                    .id(nudge.at)
-                    .transition(.opacity)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .sensoryFeedback(.success, trigger: model.receivedBeat)
         .onChange(of: model.receivedBeat) { _, _ in
             guard model.receivedKind == "beat" else { return }
             // their heartbeat, felt: four slow lub-dubs
@@ -238,138 +46,234 @@ public struct HomeView: View {
                 }
             }
         }
-    }
-}
-
-// MARK: - The other person
-
-/// The partner / best friend: their drawing, their status in big serif, since when and how far.
-struct PartnerBlock: View {
-    let member: CornerSnapshot.Member
-    let now: Date
-    @Environment(\.neonTint) private var tint
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Text(verbatim: member.name.uppercased(with: Locale(identifier: "tr_TR")))
-                    .font(.system(size: 11, weight: .medium))
-                    .tracking(2.2)
-                    .foregroundStyle(Palette.ink.opacity(0.75))
-                if member.status?.isAuto == true { LiveDot() }
-            }
-            StatusLook.icon(member.status?.state).view
-                .frame(width: 170)
-                .padding(.top, 14)
-                .id(member.status?.state)
-                .transition(.opacity.combined(with: .scale(scale: 0.97)))
-            Text(verbatim: StatusLook.title(member.status?.state))
-                .font(Typography.serif(52))
-                .tracking(-1.3)
-                .foregroundStyle(Palette.ink)
-                .contentTransition(.opacity)
-                .padding(.top, 10)
-            Text(verbatim: HomeCopy.statusMeta(member, now: now))
-                .font(Typography.body)
-                .foregroundStyle(Palette.mute)
-                .padding(.top, 4)
+        .sheet(item: $sheet) { which in
+            sheetView(which)
+                .environment(\.neonTint, model.kind.tint)
+                .environment(\.locale, Locale(identifier: "tr_TR"))
         }
-        .animation(Motion.ease(0.6), value: member.status?.state)
     }
-}
 
-/// Friend group: everyone in a calm horizontal row.
-struct CrewStrip: View {
-    let snapshot: CornerSnapshot
+    // MARK: Layout
 
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 22) {
-                ForEach(snapshot.others) { m in
-                    VStack(alignment: .leading, spacing: 8) {
-                        StatusLook.icon(m.status?.state).view.frame(width: 96)
-                        Text(verbatim: m.name)
-                            .font(.system(size: 11, weight: .medium))
-                            .tracking(1.6)
-                            .textCase(.uppercase)
-                            .foregroundStyle(Palette.ink.opacity(0.75))
-                        Text(verbatim: StatusLook.title(m.status?.state))
-                            .font(Typography.serif(22))
-                            .foregroundStyle(Palette.ink)
-                        Text(verbatim: HomeCopy.ago(m.status?.since, now: snapshot.now))
-                            .font(.system(size: 12))
-                            .foregroundStyle(Palette.mute)
-                    }
-                    .frame(width: 112, alignment: .leading)
+    private func content(_ snap: CornerSnapshot) -> some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: Tile.gap) {
+                header(snap)
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, 8)
+                    .rise(0)
+                hero(snap)
+                    .rise(1)
+                ForEach(Array(rows(snap).enumerated()), id: \.offset) { index, row in
+                    rowView(row, snap: snap)
+                        .rise(2 + index)
                 }
-                if !snapshot.isFull {
-                    InviteMore(snapshot: snapshot).frame(width: 112, alignment: .leading)
-                }
+                editTrackersTile(snap)
+                    .rise(3 + rows(snap).count)
             }
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            .padding(.bottom, 36)
         }
-        .padding(.horizontal, -28)
+        .refreshable { await model.refresh() }
+        // content scrolling up fades out under the status bar instead of colliding with the clock
+        .overlay(alignment: .top) {
+            GeometryReader { geo in
+                LinearGradient(colors: [Palette.background, Palette.background.opacity(0.85), Palette.background.opacity(0)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: geo.safeAreaInsets.top + 14)
+                    .offset(y: -geo.safeAreaInsets.top)
+            }
+            .allowsHitTesting(false)
+        }
+        .overlay(alignment: .bottom) {
+            if let notice = model.notice {
+                Text(verbatim: notice)
+                    .font(Typography.small)
+                    .foregroundStyle(Palette.ink)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .background(TileSurface(radius: 22))
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 20)
+                    .transition(.opacity.combined(with: .offset(y: 8)))
+            }
+        }
     }
-}
 
-private struct InviteMore: View {
-    let snapshot: CornerSnapshot
-    var body: some View {
-        ShareLink(item: HomeCopy.inviteURL(snapshot), message: Text(verbatim: HomeCopy.shareMessage(snapshot))) {
-            VStack(alignment: .leading, spacing: 8) {
-                StatusIcon.waiting.view.frame(width: 96)
-                Text("Birini çağır")
-                    .font(Typography.serif(18))
-                    .foregroundStyle(Palette.ink.opacity(0.7))
-                Text(verbatim: "\(snapshot.capacity - snapshot.members.count) yer var")
-                    .font(.system(size: 12))
+    private func header(_ snap: CornerSnapshot) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: HomeCopy.title(snap))
+                    .font(Typography.serif(27))
+                    .tracking(-0.6)
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                Text(verbatim: HomeCopy.today())
+                    .font(.system(size: 13))
                     .foregroundStyle(Palette.mute)
             }
+            Spacer(minLength: 0)
+            RoundIconButton("gearshape", label: "Ayarlar") { sheet = .settings }
         }
-        .buttonStyle(PressStyle())
+        .frame(minHeight: 52)
+    }
+
+    @ViewBuilder
+    private func hero(_ snap: CornerSnapshot) -> some View {
+        if snap.isWaitingForOthers {
+            InviteTile(snapshot: snap)
+        } else if snap.kind == .crew {
+            CrewTile(snapshot: snap)
+        } else if let partner = snap.partner {
+            PartnerTile(member: partner, now: snap.now)
+        }
+    }
+
+    // MARK: Bento
+
+    /// The small tiles, in reading order.
+    private func cells(_ snap: CornerSnapshot) -> [HomeCell] {
+        var cells: [HomeCell] = [.me]
+        if !snap.isWaitingForOthers { cells.append(.heart) }
+        cells.append(.days)
+        let hasCountdown = snap.trackers.contains { $0.style == .daysUntil } || snap.reunion != nil
+        if hasCountdown { cells.append(.countdown) }
+        for t in snap.trackers {
+            switch t.style {
+            case .versus: cells.append(.versus(t.id))
+            case .distance: if !snap.isWaitingForOthers { cells.append(.distance) }
+            case .steps: cells.append(.steps)
+            case .daysSince, .daysUntil: break
+            }
+        }
+        return cells
+    }
+
+    private struct Row { var cells: [HomeCell] }
+
+    private func rows(_ snap: CornerSnapshot) -> [Row] {
+        let all = cells(snap)
+        return stride(from: 0, to: all.count, by: 2).map { i in Row(cells: Array(all[i..<min(i + 2, all.count)])) }
+    }
+
+    @ViewBuilder
+    private func rowView(_ row: Row, snap: CornerSnapshot) -> some View {
+        if row.cells.count == 2 {
+            HStack(spacing: Tile.gap) {
+                cellView(row.cells[0], snap: snap, wide: false)
+                cellView(row.cells[1], snap: snap, wide: false)
+            }
+            .frame(height: 162)
+        } else if let only = row.cells.first {
+            cellView(only, snap: snap, wide: true)
+                .frame(height: 118)
+        }
+    }
+
+    @ViewBuilder
+    private func cellView(_ cell: HomeCell, snap: CornerSnapshot, wide: Bool) -> some View {
+        switch cell {
+        case .me:
+            MeTile(member: snap.myself, now: snap.now, wide: wide) { sheet = .status }
+        case .heart:
+            HeartTile(snapshot: snap, wide: wide) { held in Task { await model.sendNudge(heartbeat: held) } }
+                .keyframeAnimator(initialValue: CGFloat(1), trigger: model.receivedBeat) { content, scale in
+                    content.scaleEffect(scale)
+                } keyframes: { _ in
+                    KeyframeTrack {
+                        CubicKeyframe(1.025, duration: 0.14)
+                        CubicKeyframe(0.995, duration: 0.14)
+                        CubicKeyframe(1.012, duration: 0.12)
+                        CubicKeyframe(1, duration: 0.45)
+                    }
+                }
+        case .days:
+            DaysTile(snapshot: snap, wide: wide) { sheet = .since }
+        case .countdown:
+            CountdownTile(snapshot: snap, wide: wide) { sheet = .reunion }
+        case .versus(let id):
+            if let t = snap.trackers.first(where: { $0.id == id }) {
+                VersusTile(tracker: t, snapshot: snap, wide: wide) { delta in Task { await model.bump(id, delta: delta) } }
+            }
+        case .distance:
+            DistanceTile(snapshot: snap, wide: wide) { Task { await model.startSharingDistance() } }
+        case .steps:
+            StepsTile(snapshot: snap, wide: wide) { Task { await model.startSharingSteps() } }
+        }
+    }
+
+    private func editTrackersTile(_ snap: CornerSnapshot) -> some View {
+        Button { sheet = .trackers } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "plus")
+                    .font(.system(size: 14, weight: .regular))
+                    .foregroundStyle(Palette.ink)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.chip))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(snap.trackers.isEmpty ? "Sayaç ekle" : "Sayaçları düzenle")
+                        .font(Typography.serif(17))
+                        .foregroundStyle(Palette.ink)
+                    Text("Tuvalet ligi, kahve, kim geç kaldı…")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.mute)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.faint)
+            }
+            .tile(padding: 14, radius: 22)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(TilePressStyle())
+    }
+
+    // MARK: Sheets
+
+    private var reunionTitle: LocalizedStringKey {
+        model.kind == .love ? "Kavuşma günü" : "Buluşma günü"
+    }
+
+    @ViewBuilder
+    private func sheetView(_ which: HomeSheet) -> some View {
+        switch which {
+        case .status:
+            StatusPicker(current: model.snapshot?.myself?.status?.state) { state in
+                Task { await model.setStatus(state) }
+            }
+        case .settings:
+            SettingsView(model: model)
+        case .reunion:
+            DatePickSheet(title: reunionTitle, mode: .future,
+                          date: model.snapshot?.reunion ?? Date().addingTimeInterval(14 * 86400),
+                          range: Calendar.current.startOfDay(for: Date())...Date().addingTimeInterval(5 * 365 * 86400),
+                          onClear: model.snapshot?.reunion == nil ? nil : { Task { await model.setReunion(nil) } }) { date in
+                Task { await model.setReunion(date) }
+            }
+        case .since:
+            DatePickSheet(title: "Ne zamandan beri", mode: .past, date: model.snapshot?.since ?? Date(),
+                          range: Date(timeIntervalSince1970: 0)...Date()) { date in
+                Task { await model.setSince(date) }
+            }
+        case .trackers:
+            if let snap = model.snapshot {
+                TrackerEditor(snapshot: snap) { list in Task { await model.setTrackers(list) } }
+            }
+        }
     }
 }
 
-/// Before anyone joins: the key, big, and a way to send it.
-struct WaitingBlock: View {
-    let snapshot: CornerSnapshot
-    @State private var copied = false
+enum HomeSheet: String, Identifiable {
+    case status, settings, reunion, since, trackers
+    var id: String { rawValue }
+}
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            StatusIcon.waiting.view.frame(width: 150)
-            Text(verbatim: HomeCopy.waitingTitle(snapshot))
-                .font(Typography.serif(30))
-                .tracking(-0.5)
-                .foregroundStyle(Palette.ink)
-                .padding(.top, 14)
-            Text("Anahtarı gönder; katıldığı an ışığı yanacak.")
-                .font(Typography.body)
-                .foregroundStyle(Palette.mute)
-                .padding(.top, 6)
-            HStack(alignment: .lastTextBaseline) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Anahtar").captionStyle()
-                    Text(verbatim: InviteCode.display(snapshot.inviteCode))
-                        .font(Typography.serif(32))
-                        .tracking(2.2)
-                        .foregroundStyle(Palette.ink)
-                        .textSelection(.enabled)
-                }
-                Spacer()
-                ShareLink(item: HomeCopy.inviteURL(snapshot), message: Text(verbatim: HomeCopy.shareMessage(snapshot))) {
-                    Text("Gönder")
-                        .font(Typography.small)
-                        .foregroundStyle(Palette.ink)
-                        .padding(.bottom, 3)
-                        .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
-                }
-            }
-            .padding(.vertical, 16)
-            .overlay(alignment: .top) { Hairline() }
-            .overlay(alignment: .bottom) { Hairline() }
-            .padding(.top, 22)
-        }
-    }
+enum HomeCell: Hashable {
+    case me, heart, days, countdown, versus(String), distance, steps
 }
 #endif

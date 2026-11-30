@@ -40,11 +40,27 @@ final class AppModel {
             guard let status else { return }
             Task { await SeniCloud.shared.syncPresence(status) }
         }
+        #if DEBUG
+        // `-seniFixture crew6` opens home on a local snapshot (screenshots, edge cases);
+        // `-seniSignIn` with `-seniTestUser email pw` signs in at launch (simulator E2E).
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-seniFixture"), i + 1 < args.count {
+            corner.loadFixture(args[i + 1])
+            return route(to: .home)
+        }
+        if args.contains("-seniSignIn"), let i = args.firstIndex(of: "-seniTestUser"), i + 2 < args.count,
+           !(await cloud.isSignedIn) {
+            _ = try? await cloud.signInWithPassword(email: args[i + 1], password: args[i + 2])
+        }
+        #endif
         await reload()
     }
 
     /// Re-reads the corner and routes. Offline with a cached corner still opens the app.
     func reload() async {
+        #if DEBUG
+        if corner.isFixture { return }
+        #endif
         guard await cloud.isSignedIn else { return route(to: .onboarding) }
         await corner.refresh()
         guard let snap = corner.snapshot else { return route(to: .onboarding) }

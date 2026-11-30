@@ -7,151 +7,164 @@ import SeniStore
 import StoreKit
 import SwiftUI
 
-/// Settings, as one calm typographic page: sections are captions, rows are serif lines with
-/// hairlines, values sit on the right in mute. No grouped-list chrome.
+/// Settings: a profile tile on top, then grouped tiles of rows (a small line glyph, the title,
+/// the value on the right). Everything edits in place or in a small sheet; nothing leaves the app
+/// except the legal links and the App Store's own subscription sheet.
 struct SettingsView: View {
     @Bindable var model: CornerModel
     @State private var subs = Subscriptions.shared
     @State private var presence = PresenceEngine.shared
     @AppStorage(SharedSettings.shareDistanceKey) private var shareDistance = false
     @AppStorage(SharedSettings.shareStepsKey) private var shareSteps = false
+    @AppStorage("seni.wakeAlarm") private var wakeAlarm: Double = 0   // seconds since midnight, 0 = off
 
-    @State private var editingName = false
-    @State private var nameDraft = ""
-    @State private var editingGroupName = false
-    @State private var pickingSince = false
-    @State private var editingTrackers = false
+    @State private var sheet: SettingsSheet?
     @State private var managingSubscription = false
     @State private var confirmLeave = false
     @State private var confirmDelete = false
     @State private var confirmSignOut = false
     @State private var focusHelp = false
     @State private var iconDone = false
-    @State private var pickingAlarm = false
-    @AppStorage("seni.wakeAlarm") private var wakeAlarm: Double = 0   // seconds since midnight, 0 = off
+    @State private var restored = 0
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.neonTint) private var tint
 
     private var snap: CornerSnapshot? { model.snapshot }
+    private var isCrew: Bool { snap?.kind == .crew }
 
     var body: some View {
-        ZStack {
-            Palette.background.ignoresSafeArea()
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Text("Ayarlar").displayStyle(40)
-                        Spacer()
-                        Button { dismiss() } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 15, weight: .light))
-                                .foregroundStyle(Palette.mute)
-                                .frame(width: 44, height: 44, alignment: .trailing)
-                        }
-                        .accessibilityLabel(Text("Kapat"))
-                    }
-                    .padding(.top, 24)
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                SheetHeader(title: "Ayarlar")
+                profile
+                    .padding(.top, 20)
 
-                    section("Köşe")
-                    row("Adın", value: snap?.myself?.name) { nameDraft = snap?.myself?.name ?? ""; editingName = true }
-                    if snap?.kind == .crew {
-                        row("Grubun adı", value: snap?.name) { nameDraft = snap?.name ?? ""; editingGroupName = true }
+                group(isCrew ? "Grup" : "İkiniz") {
+                    if isCrew {
+                        row("character.cursor.ibeam", "Grubun adı", value: snap?.name) { sheet = .groupName }
+                        divider
                     }
-                    row(sinceTitle, value: snap.map { $0.since.formatted(.dateTime.day().month(.wide).year()) }) { pickingSince = true }
-                    row("Sayaçlar", value: snap.map { "\($0.trackers.count)" }) { editingTrackers = true }
-                    if let snap {
+                    row("calendar", "Ne zamandan beri", value: snap.map { $0.since.formatted(.dateTime.day().month(.abbreviated).year()) }) {
+                        sheet = .since
+                    }
+                    divider
+                    row("hourglass", snap?.kind == .love ? String(localized: "Kavuşma günü") : String(localized: "Buluşma günü"),
+                        value: snap?.reunion.map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? String(localized: "Yok")) {
+                        sheet = .reunion
+                    }
+                    divider
+                    row("square.grid.2x2", "Sayaçlar", value: snap.map { "\($0.trackers.count)" }) { sheet = .trackers }
+                    if let snap, !snap.isFull {
+                        divider
                         ShareLink(item: HomeCopy.inviteURL(snap), message: Text(verbatim: HomeCopy.shareMessage(snap))) {
-                            rowLabel("Davet anahtarı", value: InviteCode.display(snap.inviteCode))
+                            rowLabel("person.badge.plus", isCrew ? Text("Birini davet et") : Text("Davet anahtarı"),
+                                     value: InviteCode.display(snap.inviteCode), chevron: "arrow.up.right")
                         }
-                        .buttonStyle(PressStyle())
+                        .buttonStyle(TilePressStyle())
                     }
+                }
 
-                    section("Otomatik durum")
-                    row("Ev konumu", value: presence.home == nil ? String(localized: "Ayarlanmadı") : String(localized: "Ayarlı")) {
+                group("Otomatik durum", footer: "Tam konumun telefonundan çıkmaz; sadece evde mi dışarıda mı olduğun paylaşılır.") {
+                    row("house", "Ev konumu", value: presence.home == nil ? String(localized: "Ayarla") : String(localized: "Ayarlı")) {
                         Task { await presence.setHomeHere() }
                     }
                     if presence.home != nil {
-                        quietAction("Ev konumunu sil") { presence.clearHome() }
+                        divider
+                        row("xmark.circle", "Ev konumunu sil", value: nil, chevron: nil) { presence.clearHome() }
                     }
-                    row("Hareket (yolda)", value: motionValue) { presence.enableMotion() }
-                    row("Uyku ve iş odağı", value: String(localized: "Nasıl?")) { focusHelp = true }
+                    divider
+                    row("figure.walk", "Hareket (yolda)", value: motionValue) { presence.enableMotion() }
+                    divider
+                    row("moon", "Uyku ve iş odağı", value: String(localized: "Nasıl?")) { focusHelp = true }
                     if #available(iOS 26.0, *) {
-                        row("Uyandırma alarmı", value: alarmValue) { pickingAlarm = true }
+                        divider
+                        row("alarm", "Uyandırma alarmı", value: alarmValue) { sheet = .alarm }
                     }
-                    toggleRow("Mesafeyi paylaş", isOn: $shareDistance,
-                              note: "Karşı taraf sadece aranızdaki km'yi görür, konumunu asla.")
-                    toggleRow("Adımlarını paylaş", isOn: $shareSteps, note: "Bugünkü adım sayın sayaçta görünür.")
-                    if let error = presence.lastError {
-                        Text(verbatim: error).font(Typography.small).foregroundStyle(Palette.ink.opacity(0.8)).padding(.top, 8)
-                    }
+                }
+                if let error = presence.lastError {
+                    Text(verbatim: error)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Palette.ink.opacity(0.8))
+                        .padding(.horizontal, 6)
+                        .padding(.top, 8)
+                }
 
-                    section("Görünüm")
-                    if let kind = snap?.kind, AppIconStyle.isSupported {
+                group("Paylaşım") {
+                    toggleRow("location", "Mesafe", isOn: $shareDistance,
+                              note: "Karşı taraf sadece aranızdaki km'yi görür, konumunu asla.")
+                    divider
+                    toggleRow("shoeprints.fill", "Adımlar", isOn: $shareSteps, note: "Bugünkü adım sayın ana ekranda görünür.")
+                }
+
+                if let kind = snap?.kind, AppIconStyle.isSupported {
+                    group("Görünüm") {
                         Button {
                             Task { if await AppIconStyle.apply(kind) { iconDone = true } }
                         } label: {
                             HStack(spacing: 14) {
-                                AppIconThumb(kind, size: 34)
-                                Text(iconDone || AppIconStyle.isCurrent(kind) ? "İkon bu köşenin işareti" : "İkonu köşenin işareti yap")
-                                    .font(Typography.serif(18))
+                                AppIconThumb(kind, size: 30)
+                                Text("Uygulama ikonu")
+                                    .font(.system(size: 16))
                                     .foregroundStyle(Palette.ink)
-                                Spacer()
+                                Spacer(minLength: 8)
+                                Text(iconDone || AppIconStyle.isCurrent(kind) ? "Kullanılıyor" : "Bu işareti kullan")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(Palette.mute)
                             }
-                            .padding(.vertical, 14)
-                            .overlay(alignment: .bottom) { Hairline() }
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 54)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(PressStyle())
+                        .buttonStyle(TilePressStyle())
                     }
+                }
 
-                    section("Abonelik")
-                    rowLabel("Durum", value: subscriptionValue)
-                    row("Aboneliği yönet", value: nil) { managingSubscription = true }
-                    row("Satın alımları geri yükle", value: nil) { Task { await subs.restore() } }
+                group("Abonelik") {
+                    rowLabel("sparkle", "Durum", value: subscriptionValue, chevron: nil)
+                    divider
+                    row("creditcard", "Aboneliği yönet", value: nil) { managingSubscription = true }
+                    divider
+                    row("arrow.clockwise", "Satın alımları geri yükle", value: restored > 0 ? String(localized: "Tamam") : nil, chevron: nil) {
+                        Task { await subs.restore(); restored += 1 }
+                    }
+                }
 
-                    section("Destek")
-                    linkRow("Gizlilik Politikası", url: URL(string: "https://getseni.app/privacy")!)
-                    linkRow("Kullanım Koşulları", url: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                    linkRow("Bize yaz", url: URL(string: "mailto:hello@getseni.app")!)
+                group("Destek") {
+                    linkRow("hand.raised", "Gizlilik Politikası", url: URL(string: "https://getseni.app/privacy")!)
+                    divider
+                    linkRow("doc.text", "Kullanım Koşulları", url: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                    divider
+                    linkRow("envelope", "Bize yaz", url: URL(string: "mailto:hello@getseni.app")!)
+                }
 
-                    section("Hesap")
-                    quietAction(leaveTitle) { confirmLeave = true }
-                    quietAction("Çıkış yap") { confirmSignOut = true }
-                    quietAction("Hesabımı sil") { confirmDelete = true }
+                group("Hesap") {
+                    row("person.crop.circle.badge.minus", leaveTitle, value: nil, chevron: nil) { confirmLeave = true }
+                    divider
+                    row("rectangle.portrait.and.arrow.right", "Çıkış yap", value: nil, chevron: nil) { confirmSignOut = true }
+                    divider
+                    row("trash", "Hesabımı sil", value: nil, chevron: nil, isDestructive: true) { confirmDelete = true }
+                }
 
-                    Text(verbatim: "seni \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                HStack(spacing: 8) {
+                    Wordmark(size: 15)
+                    Text(verbatim: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                         .font(Typography.mono)
                         .foregroundStyle(Palette.faint)
-                        .padding(.top, 34)
-                        .padding(.bottom, 40)
                 }
-                .padding(.horizontal, 28)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 34)
+                .padding(.bottom, 30)
             }
+            .padding(.horizontal, 20)
         }
-        .preferredColorScheme(.dark)
-        .presentationBackground(Palette.background)
+        .seniSheet([.large])
+        .sensoryFeedback(.success, trigger: restored)
         .manageSubscriptionsSheet(isPresented: $managingSubscription)
         .onAppear { presence.start() }
-        .alert("Adın", isPresented: $editingName) {
-            TextField("Adın", text: $nameDraft)
-            Button("Kaydet") { Task { await model.setMyName(nameDraft) } }
-            Button("Vazgeç", role: .cancel) {}
-        }
-        .alert("Grubun adı", isPresented: $editingGroupName) {
-            TextField("Grubun adı", text: $nameDraft)
-            Button("Kaydet") { Task { await model.setGroupName(nameDraft) } }
-            Button("Vazgeç", role: .cancel) {}
-        }
-        .sheet(isPresented: $pickingSince) {
-            DatePickSheet(title: "Ne zamandan beri", date: snap?.since ?? Date(),
-                          range: Date(timeIntervalSince1970: 0)...Date()) { date in
-                Task { await model.setSince(date) }
-            }
-        }
-        .sheet(isPresented: $pickingAlarm) {
-            AlarmSheet(seconds: wakeAlarm, tint: model.kind.tint.bloom.color) { seconds in wakeAlarm = seconds }
-        }
-        .sheet(isPresented: $editingTrackers) {
-            if let snap { TrackerEditor(snapshot: snap) { list in Task { await model.setTrackers(list) } } }
+        .sheet(item: $sheet) { which in
+            sheetView(which)
+                .environment(\.neonTint, tint)
+                .environment(\.locale, Locale(identifier: "tr_TR"))
         }
         .alert("Uyku ve iş odağı", isPresented: $focusHelp) {
             Button("Tamam", role: .cancel) {}
@@ -159,9 +172,9 @@ struct SettingsView: View {
             Text("Ayarlar › Odak › Uyku (veya İş) › Odak Filtreleri › Filtre Ekle › seni. Odak açılınca \"Uyuyor\" ya da \"Çalışıyor\" olursun, kapanınca kendiliğinden düzelir.")
         }
         .confirmationDialog(leaveTitle, isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button("Köşeden çık", role: .destructive) { Task { if await model.leave() { dismiss() } } }
+            Button(leaveTitle, role: .destructive) { Task { if await model.leave() { dismiss() } } }
         } message: {
-            Text("Köşe diğerleri için devam eder. Sayaçlardaki payın silinir. Aynı anahtarla tekrar katılabilirsin.")
+            Text(verbatim: leaveMessage)
         }
         .confirmationDialog("Çıkış yapılsın mı?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Çıkış yap", role: .destructive) { Task { await model.signOut(); dismiss() } }
@@ -173,11 +186,101 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: Profile
+
+    /// Me, big: a monogram in the tint's light, my name, who I'm with. Tap to rename.
+    private var profile: some View {
+        Button { sheet = .myName } label: {
+            HStack(spacing: 14) {
+                Text(verbatim: String((snap?.myself?.name ?? "?").prefix(1)).uppercased(with: Locale(identifier: "tr_TR")))
+                    .font(Typography.serif(24))
+                    .foregroundStyle(Palette.ink)
+                    .frame(width: 56, height: 56)
+                    .background(Circle().fill(Palette.chip))
+                    .overlay(Circle().strokeBorder(tint.glow.color.opacity(0.35), lineWidth: 1))
+                    .shadow(color: tint.glow.color.opacity(0.35), radius: 12)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: snap?.myself?.name ?? "")
+                        .font(Typography.serif(22))
+                        .tracking(-0.4)
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(verbatim: withLine)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.mute)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                TileChip("Adını değiştir")
+            }
+            .tile(padding: 16, glow: 0.6, glowAt: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(TilePressStyle())
+    }
+
+    private var withLine: String {
+        guard let snap else { return "" }
+        let days = String(localized: "\(snap.daysTogether) gün")
+        if snap.kind == .crew {
+            let group = snap.name?.isEmpty == false ? snap.name! : String(localized: "Grubun")
+            return "\(group) · \(String(localized: "\(snap.members.count) kişi")) · \(days)"
+        }
+        guard let other = snap.partner?.name else { return String(localized: "Davet bekleniyor") }
+        return "\(TurkishSuffix.comitative(other)) · \(days)"
+    }
+
+    // MARK: Sheets
+
+    @ViewBuilder
+    private func sheetView(_ which: SettingsSheet) -> some View {
+        switch which {
+        case .myName:
+            TextEditSheet(title: "Adın", text: snap?.myself?.name ?? "", placeholder: "Adın") { name in
+                Task { await model.setMyName(name) }
+            }
+        case .groupName:
+            TextEditSheet(title: "Grubun adı", text: snap?.name ?? "", placeholder: "Örn. Kuzenler") { name in
+                Task { await model.setGroupName(name) }
+            }
+        case .since:
+            DatePickSheet(title: "Ne zamandan beri", mode: .past, date: snap?.since ?? Date(),
+                          range: Date(timeIntervalSince1970: 0)...Date()) { date in
+                Task { await model.setSince(date) }
+            }
+        case .reunion:
+            DatePickSheet(title: isCrew || snap?.kind == .bff ? "Buluşma günü" : "Kavuşma günü", mode: .future,
+                          date: snap?.reunion ?? Date().addingTimeInterval(14 * 86400),
+                          range: Calendar.current.startOfDay(for: Date())...Date().addingTimeInterval(5 * 365 * 86400),
+                          onClear: snap?.reunion == nil ? nil : { Task { await model.setReunion(nil) } }) { date in
+                Task { await model.setReunion(date) }
+            }
+        case .trackers:
+            if let snap { TrackerEditor(snapshot: snap) { list in Task { await model.setTrackers(list) } } }
+        case .alarm:
+            AlarmSheet(seconds: wakeAlarm, tint: model.kind.tint.bloom.color, who: alarmWho) { seconds in wakeAlarm = seconds }
+        }
+    }
+
     // MARK: Copy
 
-    private var sinceTitle: LocalizedStringKey { "Ne zamandan beri" }
+    private var leaveTitle: String {
+        isCrew ? String(localized: "Gruptan çık") : String(localized: "Bağlantıyı bitir")
+    }
 
-    private var leaveTitle: LocalizedStringKey { snap?.kind == .crew ? "Gruptan çık" : "Köşeden çık" }
+    private var leaveMessage: String {
+        if isCrew {
+            return String(localized: "Grup diğerleri için devam eder. Sayaçlardaki payın silinir. Aynı anahtarla tekrar katılabilirsin.")
+        }
+        let other = snap?.partner.map { TurkishSuffix.comitative($0.name) } ?? String(localized: "Onunla")
+        return String(localized: "\(other) bağlantın kapanır. Sayaçlardaki payın silinir. Aynı anahtarla yeniden bağlanabilirsin.")
+    }
+
+    private var alarmWho: String {
+        if isCrew { return String(localized: "grubun") }
+        return snap?.partner?.name ?? String(localized: "o")
+    }
 
     private var alarmValue: String {
         guard wakeAlarm > 0 else { return String(localized: "Kapalı") }
@@ -196,24 +299,56 @@ struct SettingsView: View {
     private var subscriptionValue: String {
         if let until = subs.activeUntil, subs.isSubscribed {
             let plan = subs.activePlan == .yearly ? String(localized: "Yıllık") : String(localized: "Aylık")
-            return String(localized: "\(plan) · yenileme \(until.formatted(.dateTime.day().month(.wide)))")
+            return String(localized: "\(plan) · \(until.formatted(.dateTime.day().month(.abbreviated)))")
         }
         if let s = snap, s.isPremium(), let until = s.premiumUntil {
-            return String(localized: "Köşe açık · bitiş \(until.formatted(.dateTime.day().month(.wide)))")
+            return String(localized: "Açık · \(until.formatted(.dateTime.day().month(.abbreviated))) bitiş")
         }
         return String(localized: "Yok")
     }
 
     // MARK: Rows
 
-    private func section(_ title: LocalizedStringKey) -> some View {
-        Text(title).captionStyle().padding(.top, 34).padding(.bottom, 4)
+    private func group<Content: View>(_ title: LocalizedStringKey, footer: LocalizedStringKey? = nil,
+                                      @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TileCaption(title).padding(.leading, 6)
+            VStack(spacing: 0) { content() }
+                .padding(.vertical, 4)
+                .background(TileSurface(radius: 22))
+            if let footer {
+                Text(footer)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.mute)
+                    .padding(.horizontal, 6)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.top, 26)
     }
 
-    private func rowLabel(_ title: LocalizedStringKey, value: String?) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).font(Typography.serif(18)).foregroundStyle(Palette.ink)
-            Spacer(minLength: 12)
+    private var divider: some View {
+        Rectangle().fill(Palette.hairline.opacity(0.7)).frame(height: 1).padding(.leading, 58)
+    }
+
+    private func glyph(_ systemName: String, isDestructive: Bool = false) -> some View {
+        Image(systemName: systemName)
+            .font(.system(size: 14, weight: .regular))
+            .foregroundStyle(isDestructive ? tint.mark.color : Palette.ink.opacity(0.85))
+            .frame(width: 30, height: 30)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.chip))
+    }
+
+    private func rowLabel(_ symbol: String, _ title: Text, value: String?, chevron: String? = "chevron.right",
+                          isDestructive: Bool = false) -> some View {
+        HStack(spacing: 14) {
+            glyph(symbol, isDestructive: isDestructive)
+            title
+                .font(.system(size: 16))
+                .foregroundStyle(isDestructive ? tint.mark.color : Palette.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            Spacer(minLength: 10)
             if let value {
                 Text(verbatim: value)
                     .font(.system(size: 14))
@@ -221,93 +356,191 @@ struct SettingsView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
+            if let chevron {
+                Image(systemName: chevron)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(Palette.faint)
+            }
         }
-        .padding(.vertical, 14)
-        .overlay(alignment: .bottom) { Hairline() }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 54)
         .contentShape(Rectangle())
     }
 
-    private func row(_ title: LocalizedStringKey, value: String?, action: @escaping () -> Void) -> some View {
-        Button(action: action) { rowLabel(title, value: value) }
-            .buttonStyle(PressStyle())
-    }
-
-    private func toggleRow(_ title: LocalizedStringKey, isOn: Binding<Bool>, note: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle(isOn: isOn) {
-                Text(title).font(Typography.serif(18)).foregroundStyle(Palette.ink)
-            }
-            .tint(model.kind.tint.mark.color)
-            Text(note).font(.system(size: 12)).foregroundStyle(Palette.mute)
-        }
-        .padding(.vertical, 12)
-        .overlay(alignment: .bottom) { Hairline() }
-    }
-
-    private func linkRow(_ title: LocalizedStringKey, url: URL) -> some View {
-        Link(destination: url) { rowLabel(title, value: nil) }
-            .buttonStyle(PressStyle())
-    }
-
-    private func quietAction(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func row(_ symbol: String, _ title: LocalizedStringKey, value: String?, chevron: String? = "chevron.right",
+                     isDestructive: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(Typography.body)
-                .foregroundStyle(Palette.ink.opacity(0.85))
-                .padding(.vertical, 13)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .bottom) { Hairline() }
-                .contentShape(Rectangle())
+            rowLabel(symbol, Text(title), value: value, chevron: chevron, isDestructive: isDestructive)
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(TilePressStyle())
+    }
+
+    @_disfavoredOverload
+    private func row(_ symbol: String, _ title: String, value: String?, chevron: String? = "chevron.right",
+                     isDestructive: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            rowLabel(symbol, Text(verbatim: title), value: value, chevron: chevron, isDestructive: isDestructive)
+        }
+        .buttonStyle(TilePressStyle())
+    }
+
+    private func rowLabel(_ symbol: String, _ title: LocalizedStringKey, value: String?, chevron: String? = "chevron.right") -> some View {
+        rowLabel(symbol, Text(title), value: value, chevron: chevron)
+    }
+
+    private func toggleRow(_ symbol: String, _ title: LocalizedStringKey, isOn: Binding<Bool>, note: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            glyph(symbol)
+            VStack(alignment: .leading, spacing: 3) {
+                Toggle(isOn: isOn) {
+                    Text(title).font(.system(size: 16)).foregroundStyle(Palette.ink)
+                }
+                .tint(tint.bloom.color)
+                Text(note)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.mute)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.trailing, 50)
+            }
+            .padding(.top, 4)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+
+    private func linkRow(_ symbol: String, _ title: LocalizedStringKey, url: URL) -> some View {
+        Link(destination: url) { rowLabel(symbol, title, value: nil, chevron: "arrow.up.right") }
+            .buttonStyle(TilePressStyle())
     }
 }
 
-/// The wake-up alarm, set inside seni (AlarmKit): rings like the Clock app and lets the corner see
+private enum SettingsSheet: String, Identifiable {
+    case myName, groupName, since, reunion, trackers, alarm
+    var id: String { rawValue }
+}
+
+/// Rename: one big serif field on a tile, Kaydet below.
+struct TextEditSheet: View {
+    let title: LocalizedStringKey
+    @State var text: String
+    let placeholder: LocalizedStringKey
+    let onSave: (String) -> Void
+    @FocusState private var focused: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    init(title: LocalizedStringKey, text: String, placeholder: LocalizedStringKey, onSave: @escaping (String) -> Void) {
+        self.title = title
+        _text = State(initialValue: text)
+        self.placeholder = placeholder
+        self.onSave = onSave
+    }
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SheetHeader(title: title)
+            TextField(text: $text) { Text(placeholder).foregroundStyle(Palette.faint) }
+                .font(Typography.serif(28))
+                .foregroundStyle(Palette.ink)
+                .tint(Palette.ink)
+                .focused($focused)
+                .submitLabel(.done)
+                .onSubmit(save)
+                .onChange(of: text) { _, new in if new.count > 40 { text = String(new.prefix(40)) } }
+                .tile(padding: 18, glow: 0.45, glowAt: .leading, radius: 22)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 20)
+            Spacer(minLength: 16)
+            Button(action: save) {
+                Text("Kaydet")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Palette.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(Capsule().fill(Palette.ink))
+            }
+            .buttonStyle(TilePressStyle())
+            .disabled(trimmed.isEmpty)
+            .opacity(trimmed.isEmpty ? 0.4 : 1)
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+        .seniSheet([.height(300)])
+        .onAppear { focused = true }
+    }
+
+    private func save() {
+        guard !trimmed.isEmpty else { return }
+        onSave(trimmed)
+        dismiss()
+    }
+}
+
+/// The wake-up alarm, set inside seni (AlarmKit): rings like the Clock app and lets the others see
 /// "alarmına 7 dk var". Every day at the chosen time.
 private struct AlarmSheet: View {
     let seconds: Double
     let tint: Color
+    let who: String
     let onChange: (Double) -> Void
     @State private var time: Date
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
 
-    init(seconds: Double, tint: Color, onChange: @escaping (Double) -> Void) {
+    init(seconds: Double, tint: Color, who: String, onChange: @escaping (Double) -> Void) {
         self.seconds = seconds
         self.tint = tint
+        self.who = who
         self.onChange = onChange
         let start = Calendar.current.startOfDay(for: Date())
         _time = State(initialValue: seconds > 0 ? start.addingTimeInterval(seconds) : start.addingTimeInterval(8 * 3600))
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                if seconds > 0 {
-                    Button("Kapat") { Task { await apply(nil) } }.foregroundStyle(Palette.mute)
-                }
-                Spacer()
-                Text("Uyandırma alarmı").font(Typography.serif(17)).foregroundStyle(Palette.ink)
-                Spacer()
-                Button("Kur") { Task { await apply(time) } }
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(Palette.ink)
+        VStack(alignment: .leading, spacing: 0) {
+            SheetHeader(title: "Uyandırma alarmı")
+            VStack(alignment: .leading, spacing: 0) {
+                DatePicker("", selection: $time, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 170)
+                    .clipped()
+                    .environment(\.locale, Locale(identifier: "tr_TR"))
+                Text(verbatim: error ?? String(localized: "Her gün çalar. Uyurken \(who) \"alarmına 7 dk var\" görür."))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.mute)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 18)
-            DatePicker("", selection: $time, displayedComponents: .hourAndMinute)
-                .datePickerStyle(.wheel)
-                .labelsHidden()
-                .environment(\.locale, Locale(identifier: "tr_TR"))
-            Text(verbatim: error ?? String(localized: "Her gün çalar. Uyurken köşendekiler \"alarmına 7 dk var\" görür."))
-                .font(.system(size: 12))
-                .foregroundStyle(Palette.mute)
-                .padding(.horizontal, 24)
+            .tile(padding: 18, glow: 0.4, glowAt: .topLeading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 20)
+            Spacer(minLength: 16)
+            Button { Task { await apply(time) } } label: {
+                Text("Kur")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Palette.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(Capsule().fill(Palette.ink))
+            }
+            .buttonStyle(TilePressStyle())
+            if seconds > 0 {
+                Button { Task { await apply(nil) } } label: {
+                    Text("Alarmı kapat")
+                        .font(.system(size: 14.5))
+                        .foregroundStyle(Palette.mute)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                }
+                .buttonStyle(TilePressStyle())
+                .padding(.top, 4)
+            }
         }
-        .presentationDetents([.height(340)])
-        .presentationBackground(Palette.surface)
-        .preferredColorScheme(.dark)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+        .seniSheet([.height(seconds > 0 ? 540 : 494)])
     }
 
     private func apply(_ date: Date?) async {
@@ -340,7 +573,7 @@ public enum SharedSettings {
     public static let shareStepsKey = "seni.shareSteps"
 }
 
-/// Choose the corner's trackers again: the same sheet of drawings as onboarding.
+/// Choose the trackers again: the same drawings as onboarding, as tiles.
 struct TrackerEditor: View {
     let snapshot: CornerSnapshot
     let onSave: ([Tracker]) -> Void
@@ -350,7 +583,7 @@ struct TrackerEditor: View {
     @State private var newTitle = ""
     @Environment(\.dismiss) private var dismiss
 
-    private let columns = [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)]
+    private let columns = [GridItem(.flexible(), spacing: Tile.gap), GridItem(.flexible(), spacing: Tile.gap)]
 
     init(snapshot: CornerSnapshot, onSave: @escaping ([Tracker]) -> Void) {
         self.snapshot = snapshot
@@ -363,84 +596,99 @@ struct TrackerEditor: View {
     private var options: [Tracker] { TrackerCatalog.suggestions(for: snapshot.kind) + custom }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Button("Vazgeç") { dismiss() }.foregroundStyle(Palette.mute)
-                Spacer()
-                Button("Kaydet") {
-                    // keep catalog order, then custom ones
-                    let ids = Set(selected.map(\.id))
-                    onSave(options.filter { ids.contains($0.id) })
-                    dismiss()
-                }
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Palette.ink)
-                .disabled(selected.isEmpty)
-            }
-            .padding(.top, 18)
-            Text("Neyi\nsayalım?").displayStyle(40).padding(.top, 14)
+        ZStack(alignment: .bottom) {
             ScrollView(showsIndicators: false) {
-                LazyVGrid(columns: columns, spacing: 0) {
-                    ForEach(Array(options.enumerated()), id: \.element.id) { index, t in
-                        let isOn = selected.contains { $0.id == t.id }
-                        Button {
-                            withAnimation(Motion.ease(0.4)) {
-                                if isOn { selected.removeAll { $0.id == t.id } } else { selected.append(t) }
-                            }
-                        } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    SheetHeader(title: "Neyi sayalım?", subtitle: "Seçtiklerin ana ekranda kutu olarak durur.")
+                    LazyVGrid(columns: columns, spacing: Tile.gap) {
+                        ForEach(options) { t in option(t) }
+                        Button { adding = true } label: {
                             VStack(spacing: 10) {
-                                TrackerArt(for: t, isLit: isOn).frame(height: 60)
-                                Text(verbatim: t.title)
-                                    .font(Typography.serif(16))
-                                    .foregroundStyle(Palette.ink)
-                                    .multilineTextAlignment(.center)
+                                TrackerArt(.pen, isLit: false).frame(height: 44).opacity(0.55)
+                                Text("Kendin yaz").font(Typography.serif(16)).foregroundStyle(Palette.mute)
                                     .lineLimit(2, reservesSpace: true)
                             }
-                            .opacity(isOn ? 1 : 0.3)
-                            .padding(.vertical, 16)
-                            .padding(.horizontal, 8)
                             .frame(maxWidth: .infinity)
-                            .overlay(alignment: .topTrailing) { SelectionDot(isOn: isOn).padding(12) }
-                            .overlay(alignment: .top) { Hairline() }
-                            .overlay(alignment: .leading) {
-                                if !index.isMultiple(of: 2) { Rectangle().fill(Palette.hairline).frame(width: 1).padding(.vertical, 14) }
-                            }
-                            .contentShape(Rectangle())
+                            .frame(height: 112)
+                            .background(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .strokeBorder(Palette.ink.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [3, 4])))
+                            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         }
-                        .buttonStyle(PressStyle())
+                        .buttonStyle(TilePressStyle())
                     }
-                    Button { adding = true } label: {
-                        VStack(spacing: 10) {
-                            TrackerArt(.pen, isLit: false).frame(height: 60).opacity(0.45)
-                            Text("Kendin yaz").font(Typography.serif(16)).foregroundStyle(Palette.mute)
-                                .lineLimit(2, reservesSpace: true)
-                        }
-                        .padding(.vertical, 16)
-                        .frame(maxWidth: .infinity)
-                        .overlay(alignment: .top) { Hairline() }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressStyle())
+                    .padding(.top, 22)
                 }
-                .padding(.top, 18)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 110)
+            }
+            Button {
+                // keep catalog order, then custom ones
+                let ids = Set(selected.map(\.id))
+                onSave(options.filter { ids.contains($0.id) })
+                dismiss()
+            } label: {
+                Text(selected.isEmpty ? "Sayaçsız devam et" : "Kaydet · \(selected.count)")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Palette.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(Capsule().fill(Palette.ink))
+            }
+            .buttonStyle(TilePressStyle())
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
+            .background(alignment: .bottom) {
+                LinearGradient(colors: [Palette.background.opacity(0), Palette.background], startPoint: .top, endPoint: .center)
+                    .frame(height: 120)
+                    .allowsHitTesting(false)
             }
         }
-        .padding(.horizontal, 28)
-        .presentationBackground(Palette.background)
-        .preferredColorScheme(.dark)
+        .seniSheet([.large])
+        .sensoryFeedback(.selection, trigger: selected.count)
         .alert("Ne sayalım?", isPresented: $adding) {
             TextField("Örn. Kim bulaşığı yıkadı", text: $newTitle)
             Button("Ekle") {
                 let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !title.isEmpty {
-                    let t = Tracker.custom(title: title)
+                    let t = Tracker.custom(title: String(title.prefix(60)))
                     custom.append(t)
                     selected.append(t)
                 }
                 newTitle = ""
             }
             Button("Vazgeç", role: .cancel) { newTitle = "" }
+        } message: {
+            Text("Kim önde sayacı olur: dokun +1, basılı tut −1.")
         }
+    }
+
+    private func option(_ t: Tracker) -> some View {
+        let isOn = selected.contains { $0.id == t.id }
+        return Button {
+            withAnimation(Motion.ease(0.4)) {
+                if isOn { selected.removeAll { $0.id == t.id } } else { selected.append(t) }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    TrackerArt(for: t, isLit: isOn).frame(width: 64, height: 40, alignment: .leading)
+                    Spacer(minLength: 0)
+                    SelectionDot(isOn: isOn)
+                }
+                Spacer(minLength: 6)
+                Text(verbatim: t.title)
+                    .font(Typography.serif(15.5))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .opacity(isOn ? 1 : 0.55)
+            .tile(padding: 14, glow: isOn ? 0.8 : 0, glowAt: .topLeading, radius: 22)
+            .frame(height: 112)
+        }
+        .buttonStyle(TilePressStyle())
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 #endif

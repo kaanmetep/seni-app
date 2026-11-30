@@ -57,6 +57,10 @@ public struct CornerSnapshot: Codable, Equatable, Sendable {
         public var from: UUID
         public var kind: String
         public var at: Date
+
+        public init(from: UUID, kind: String, at: Date) {
+            self.from = from; self.kind = kind; self.at = at
+        }
     }
 
     public var id: UUID

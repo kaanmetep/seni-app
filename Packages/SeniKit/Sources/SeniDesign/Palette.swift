@@ -15,6 +15,15 @@ public enum Palette {
     /// Hairline separators.
     public static let hairline = Color(hex: 0xF1EAE0, opacity: 0.13)
 
+    /// Tiles (home, settings, sheets): a soft surface lit from above, slightly warmer than the wall.
+    public static let tileTop = Color(hex: 0x1F1A1B)
+    public static let tileBottom = Color(hex: 0x151213)
+    /// The tile's edge, catching the light at the top and fading out at the bottom.
+    public static let tileEdgeLit = Color(hex: 0xF1EAE0, opacity: 0.11)
+    public static let tileEdgeShade = Color(hex: 0xF1EAE0, opacity: 0.025)
+    /// Quiet fill for chips and inner controls on a tile.
+    public static let chip = Color(hex: 0xF1EAE0, opacity: 0.07)
+
     /// Secondary brand color. Used only as light (glow, neon), never as a fill for large areas.
     public enum Neon {
         /// The bright core of a neon line.

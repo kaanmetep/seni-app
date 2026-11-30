@@ -40,9 +40,22 @@ public final class CornerModel {
 
     public var kind: ConnectionKind { snapshot?.kind ?? .love }
 
+    #if DEBUG
+    /// Screenshots and edge cases: a local snapshot, no network (`-seniFixture name`).
+    @ObservationIgnored public private(set) var isFixture = false
+    public func loadFixture(_ name: String) {
+        guard let s = Fixtures.snapshot(name) else { return }
+        isFixture = true
+        snapshot = s
+    }
+    #else
+    private let isFixture = false
+    #endif
+
     // MARK: Refresh
 
     public func refresh() async {
+        if isFixture { return }
         isRefreshing = true
         defer { isRefreshing = false }
         do {
@@ -88,6 +101,7 @@ public final class CornerModel {
     public func sendNudge(heartbeat: Bool = false) async {
         guard let s = snapshot, !s.isWaitingForOthers else { return }
         let kind = heartbeat ? "beat" : (s.kind == .love ? "miss" : (s.kind == .bff ? "poke" : "call"))
+        if isFixture { return }
         do {
             try await cloud.sendNudge(s.id, kind: kind)
         } catch let error as CloudError {
@@ -101,6 +115,7 @@ public final class CornerModel {
         #if os(iOS)
         PresenceEngine.shared.setManual(state)
         #endif
+        if isFixture { return }
         do {
             try await cloud.setStatus(state, source: .manual)
         } catch let error as CloudError {
@@ -117,6 +132,7 @@ public final class CornerModel {
             guard let i = snap.trackers.firstIndex(where: { $0.id == trackerID }) else { return }
             snap.trackers[i].counts[key] = max((snap.trackers[i].counts[key] ?? 0) + delta, 0)
         }
+        if isFixture { return }
         do {
             try await cloud.bump(s.id, tracker: trackerID, delta: delta)
         } catch let error as CloudError {
@@ -129,6 +145,7 @@ public final class CornerModel {
     public func setReunion(_ date: Date?) async {
         guard let s = snapshot else { return }
         mutate { $0.reunion = date }
+        if isFixture { return }
         try? await cloud.updateCorner(s.id, reunion: date, clearReunion: date == nil)
         await refresh()
     }
@@ -136,12 +153,15 @@ public final class CornerModel {
     public func setSince(_ date: Date) async {
         guard let s = snapshot else { return }
         mutate { $0.since = date }
+        if isFixture { return }
         try? await cloud.updateCorner(s.id, since: date)
         await refresh()
     }
 
     public func setGroupName(_ name: String) async {
         guard let s = snapshot else { return }
+        mutate { $0.name = name }
+        if isFixture { return }
         try? await cloud.updateCorner(s.id, name: name)
         await refresh()
     }
@@ -150,13 +170,46 @@ public final class CornerModel {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         mutateMe { $0.name = name }
+        if isFixture { return }
         do { try await cloud.setMyName(name) } catch let error as CloudError { show(error.message) } catch {}
         await refresh()
     }
 
     public func setTrackers(_ trackers: [Tracker]) async {
         guard let s = snapshot else { return }
+        if isFixture {
+            mutate { snap in
+                snap.trackers = trackers.map { t in
+                    snap.trackers.first { $0.id == t.id } ?? .init(id: t.id, title: t.title, style: t.style, isCustom: t.isCustom)
+                }
+            }
+            return
+        }
         do { try await cloud.setTrackers(s.id, trackers) } catch let error as CloudError { show(error.message) } catch {}
+        await refresh()
+    }
+
+    /// "Mesafe" tile, one tap: turn sharing on, ask for location if needed, upload a coarse fix.
+    public func startSharingDistance() async {
+        UserDefaults.standard.set(true, forKey: SharedSettings.shareDistanceKey)
+        if isFixture { return }
+        guard let fix = await PresenceEngine.shared.coarseLocation(askIfNeeded: true) else {
+            show(String(localized: "Konum izni kapalı. Ayarlar'dan açınca mesafe görünür."))
+            return
+        }
+        try? await cloud.setLocation(latitude: fix.latitude, longitude: fix.longitude)
+        await refresh()
+    }
+
+    /// "Adım" tile, one tap: turn sharing on and upload today's steps.
+    public func startSharingSteps() async {
+        UserDefaults.standard.set(true, forKey: SharedSettings.shareStepsKey)
+        if isFixture { return }
+        guard let steps = await PresenceEngine.shared.stepsToday() else {
+            show(String(localized: "Hareket izni kapalı. Ayarlar'dan açınca adımların görünür."))
+            return
+        }
+        try? await cloud.setSteps(steps)
         await refresh()
     }
 
@@ -201,7 +254,7 @@ public final class CornerModel {
         guard var s = snapshot else { return }
         change(&s)
         withAnimation(Motion.ease(0.45)) { snapshot = s }
-        SnapshotCache.save(s)
+        if !isFixture { SnapshotCache.save(s) }
     }
 
     private func mutateMe(_ change: (inout CornerSnapshot.Member) -> Void) {

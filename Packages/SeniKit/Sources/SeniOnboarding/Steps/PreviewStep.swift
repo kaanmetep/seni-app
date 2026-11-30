@@ -195,8 +195,8 @@ struct PreviewStep: View {
                 .padding(.top, -12)
             HStack(spacing: 12) {
                 lockWidget
-                LockCircle(number: "\(model.daysTogether)", unit: String(localized: "gün"))
-                LockCircle(number: "12", unit: String(localized: "gün"), ring: 0.6)
+                LockCircle(symbol: "heart.fill", number: "\(model.daysTogether)")
+                LockCircle(symbol: "hourglass", number: "12", ring: 0.6)
             }
             .padding(.top, 2)
             VStack(spacing: 8) {
@@ -208,7 +208,7 @@ struct PreviewStep: View {
                         .rise(8 + index * 3, base: 0.4)
                 }
             }
-            .padding(.top, 140)
+            .padding(.top, 64)
             Spacer(minLength: 0)
             HStack {
                 LockButton(symbol: "flashlight.off.fill")
@@ -452,11 +452,11 @@ private struct LockScreenDrawing: View {
     }
 }
 
-/// A round lock-screen widget: iOS's soft disc, a number, its unit; optionally a ring
-/// filling up (the countdown).
+/// A round lock-screen widget: iOS's soft disc, a small symbol saying what it counts
+/// (heart = together, hourglass = until), the number, "gün"; optionally a ring filling up.
 private struct LockCircle: View {
+    let symbol: String
     let number: String
-    let unit: String
     var ring: Double? = nil
 
     var body: some View {
@@ -469,12 +469,13 @@ private struct LockCircle: View {
                     .rotationEffect(.degrees(-90))
                     .padding(4)
             }
-            VStack(spacing: -2) {
+            VStack(spacing: 0) {
+                Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
                 Text(verbatim: number)
-                    .font(Typography.serif(22))
+                    .font(Typography.serif(21))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Text(verbatim: unit).font(.system(size: 10, weight: .medium))
+                Text("gün").font(.system(size: 9.5, weight: .medium)).padding(.top, -2)
             }
             .padding(8)
         }

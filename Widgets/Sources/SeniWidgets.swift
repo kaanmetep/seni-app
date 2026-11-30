@@ -271,17 +271,20 @@ private struct NumberFace: View {
 
 /// The round lock-screen face: a number, its unit underneath, on iOS's own disc.
 private struct CircularFace: View {
+    /// What it counts, at a glance: heart = together, hourglass = until.
+    let symbol: String
     let number: String
     let unit: String?
     var body: some View {
         ZStack {
             AccessoryWidgetBackground()
-            VStack(spacing: -1) {
+            VStack(spacing: 0) {
+                Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
                 Text(verbatim: number)
                     .font(Typography.serif(20))
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
-                if let unit { Text(verbatim: unit).font(.system(size: 9, weight: .medium)) }
+                if let unit { Text(verbatim: unit).font(.system(size: 9, weight: .medium)).padding(.top, -2) }
             }
             .padding(4)
             .widgetAccentable()
@@ -295,13 +298,13 @@ struct DaysView: View {
     var body: some View {
         if let s = entry.snapshot {
             if family == .accessoryCircular {
-                CircularFace(number: "\(s.daysTogether)", unit: String(localized: "gün"))
+                CircularFace(symbol: "heart.fill", number: "\(s.daysTogether)", unit: String(localized: "gün"))
             } else {
                 NumberFace(top: s.kind == .love ? String(localized: "Birlikte") : String(localized: "Kaç gündür"),
                            number: "\(s.daysTogether)", unit: String(localized: "gün"), kind: s.kind)
             }
         } else if family == .accessoryCircular {
-            CircularFace(number: "–", unit: nil)
+            CircularFace(symbol: "heart.fill", number: "–", unit: nil)
         } else { OpenAppHint() }
     }
 }
@@ -313,7 +316,7 @@ struct CountdownView: View {
         if let s = entry.snapshot {
             let days = s.daysUntilReunion
             if family == .accessoryCircular {
-                CircularFace(number: days.map { $0 == 0 ? String(localized: "Bugün") : "\($0)" } ?? "–",
+                CircularFace(symbol: "hourglass", number: days.map { $0 == 0 ? String(localized: "Bugün") : "\($0)" } ?? "–",
                              unit: days.map { $0 == 0 ? nil : String(localized: "gün") } ?? nil)
             } else if let days {
                 NumberFace(top: s.kind == .love ? String(localized: "Kavuşmaya") : String(localized: "Buluşmaya"),
@@ -323,7 +326,7 @@ struct CountdownView: View {
                 NumberFace(top: String(localized: "Kavuşma günü"), number: "–", unit: nil, kind: s.kind)
             }
         } else if family == .accessoryCircular {
-            CircularFace(number: "–", unit: nil)
+            CircularFace(symbol: "hourglass", number: "–", unit: nil)
         } else { OpenAppHint() }
     }
 }

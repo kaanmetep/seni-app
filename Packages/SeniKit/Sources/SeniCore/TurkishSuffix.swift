@@ -1,0 +1,24 @@
+import Foundation
+
+/// Turkish case suffixes for names, following vowel harmony and the buffer consonant.
+///   accusative("Ece")  → "Ece'yi"     accusative("Kaan") → "Kaan'ı"
+///   accusative("Umut") → "Umut'u"     accusative("Gül")  → "Gül'ü"
+public enum TurkishSuffix {
+    private static let vowels: Set<Character> = ["a", "ı", "o", "u", "e", "i", "ö", "ü"]
+
+    public static func accusative(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return trimmed }
+        let lower = trimmed.lowercased(with: Locale(identifier: "tr"))
+        guard let last = lower.last(where: { vowels.contains($0) }) else { return trimmed + "'ı" }
+
+        let vowel: Character = switch last {
+        case "a", "ı": "ı"
+        case "e", "i": "i"
+        case "o", "u": "u"
+        default: "ü" // ö, ü
+        }
+        let endsWithVowel = lower.last.map { vowels.contains($0) } ?? false
+        return trimmed + "'" + (endsWithVowel ? "y" : "") + String(vowel)
+    }
+}

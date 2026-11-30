@@ -1,0 +1,72 @@
+# XcodeGen spec. The .xcodeproj is generated from this file and is not committed.
+# Regenerate after adding/removing files or changing settings:  scripts/generate.sh
+name: Seni
+options:
+  bundleIdPrefix: app.getseni
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: tr
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: X7LR832FZJ
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+
+packages:
+  SeniKit:
+    path: Packages/SeniKit
+
+targets:
+  Seni:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+    dependencies:
+      - package: SeniKit
+        product: SeniCore
+      - package: SeniKit
+        product: SeniDesign
+      - package: SeniKit
+        product: SeniOnboarding
+      - package: SeniKit
+        product: SeniPresence
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.getseni.ios
+        PRODUCT_NAME: Seni
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Per-mode icons the user can opt into (rings = friend, loops = group). Rendered by scripts/make-icons.sh.
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Rings AppIcon-Loops"
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Seni
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+    info:
+      path: App/Info.plist
+      properties:
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        CFBundleLocalizations: [tr, en]
+        # Presence (SeniPresence). Asked only after the value is shown, never at launch.
+        # Home geofencing needs no UIBackgroundModes: with Always access iOS relaunches the app on a crossing.
+        NSLocationWhenInUseUsageDescription: 'Evine gelip gittiğini anlamak için konumun yalnızca telefonunda kullanılır. Sevdiklerin sadece "Evde" ya da "Dışarıda" görür, tam konumunu asla görmez.'
+        NSLocationAlwaysAndWhenInUseUsageDescription: 'seni kapalıyken de eve gelip gittiğini fark edebilmek için. Ev noktan telefonundan çıkmaz; paylaşılan tek şey "Evde" ya da "Dışarıda".'
+        NSMotionUsageDescription: 'Yolda olduğunu (arabada, bisiklette, yürürken) anlamak için. Hareket verin telefonundan çıkmaz; sevdiklerin sadece "Yolda" görür.'
+        NSAlarmKitUsageDescription: 'seni''de kurduğun uyandırma alarmlarını çalabilmek ve sevdiklerine "alarmına 7 dk var" gösterebilmek için.'
+

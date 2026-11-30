@@ -23,6 +23,11 @@ public final class CornerModel {
     /// Bumped when a nudge from someone else arrives while the app is open (drives the heart).
     public private(set) var receivedBeat = 0
 
+    /// Shows the notification primer on home (set once, after onboarding, while iOS hasn't asked yet).
+    public var asksForNotifications = false
+    /// What "Bildirimleri aç" does (the system prompt + push registration).
+    @ObservationIgnored public var onAllowNotifications: (() -> Void)?
+
     /// Called when the session is gone (signed out elsewhere, account deleted).
     @ObservationIgnored public var onSignedOut: (() -> Void)?
     /// Called after the user left the corner or deleted their account.

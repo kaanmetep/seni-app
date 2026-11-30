@@ -199,3 +199,67 @@ struct DatePickSheet: View {
     }
 }
 #endif
+
+#if os(iOS)
+/// Before the system's notification prompt: say what will arrive (and that nothing else will).
+struct NotificationPrimer: View {
+    let snapshot: CornerSnapshot?
+    let onAllow: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private var title: String {
+        let name = snapshot?.partner.map { HomeCopy.first($0.name) }
+        switch snapshot?.kind ?? .love {
+        case .love: return name.map { String(localized: "\($0) seni özlediğinde haberin olsun.") }
+            ?? String(localized: "Seni özlediğinde haberin olsun.")
+        case .bff: return name.map { String(localized: "\($0) seni dürttüğünde haberin olsun.") }
+            ?? String(localized: "Seni dürttüğünde haberin olsun.")
+        case .crew: return String(localized: "Biri herkesi çağırdığında haberin olsun.")
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ThreadMark(snapshot?.kind.figure ?? .heart, delay: 0.25, duration: 1.4, width: 3)
+                .frame(height: 110)
+                .padding(.horizontal, -20)
+                .padding(.top, 34)
+            Text(verbatim: title)
+                .displayStyle(30)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12)
+            Text("Özledim, kalp atışı ve eve varınca. Başka hiçbir şey gelmez.")
+                .font(.system(size: 14))
+                .foregroundStyle(Palette.mute)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10)
+            Spacer(minLength: 20)
+            Button {
+                dismiss()
+                onAllow()
+            } label: {
+                Text("Bildirimleri aç")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Palette.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(Capsule().fill(Palette.ink))
+            }
+            .buttonStyle(TilePressStyle())
+            Button { dismiss() } label: {
+                Text("Şimdi değil")
+                    .font(.system(size: 14.5))
+                    .foregroundStyle(Palette.mute)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+            }
+            .buttonStyle(TilePressStyle())
+            .padding(.top, 4)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 10)
+        .seniSheet([.height(470)])
+        .interactiveDismissDisabled(false)
+    }
+}
+#endif

@@ -46,6 +46,10 @@ public struct HomeView: View {
                 }
             }
         }
+        .sheet(isPresented: $model.asksForNotifications) {
+            NotificationPrimer(snapshot: model.snapshot) { model.onAllowNotifications?() }
+                .environment(\.neonTint, model.kind.tint)
+        }
         .sheet(item: $sheet) { which in
             sheetView(which)
                 .environment(\.neonTint, model.kind.tint)

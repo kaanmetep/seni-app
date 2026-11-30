@@ -34,8 +34,14 @@ final class AppModel {
         booted = true
         subs.onRenewal = { [weak self] until in Task { await self?.pushPremium(until) } }
         subs.start()
-        corner.onSignedOut = { [weak self] in self?.route(to: .onboarding) }
-        corner.onLeft = { [weak self] in self?.route(to: .onboarding) }
+        corner.onSignedOut = { [weak self] in
+            Self.forgetLocalState(account: true)
+            self?.route(to: .onboarding)
+        }
+        corner.onLeft = { [weak self] in
+            Self.forgetLocalState(account: false)
+            self?.route(to: .onboarding)
+        }
         PresenceEngine.shared.onPublish = { status in
             guard let status else { return }
             Task { await SeniCloud.shared.syncPresence(status) }
@@ -49,10 +55,13 @@ final class AppModel {
             corner.loadFixture(name == "locked" ? "pair" : name)
             return route(to: name == "locked" ? .locked : .home)
         }
+        if args.contains("-seniSignOut") {
+            await cloud.signOut()
+            Self.forgetLocalState(account: true)
+        }
         if args.contains("-seniSignIn"), let i = args.firstIndex(of: "-seniTestUser"), i + 2 < args.count {
             await cloud.signOut()
-            SnapshotCache.clear()
-            PresenceEngine.shared.reset()
+            Self.forgetLocalState(account: true)
             _ = try? await cloud.signInWithPassword(email: args[i + 1], password: args[i + 2])
         }
         #endif
@@ -73,6 +82,23 @@ final class AppModel {
         if phase == .home { await afterHome() }
     }
 
+    /// After leaving (account = false) or signing out / deleting the account (true): nothing of the
+    /// previous connection or person may show up again (old names in onboarding, "Arda'yı bekliyoruz",
+    /// the cached snapshot in widgets). Signing out also forgets this phone's home point and sharing.
+    static func forgetLocalState(account: Bool) {
+        SnapshotCache.clear()
+        DraftStore().reset()
+        if account {
+            PresenceEngine.shared.reset()
+            let defaults = UserDefaults.standard
+            defaults.removeObject(forKey: SharedSettings.shareDistanceKey)
+            defaults.removeObject(forKey: SharedSettings.shareStepsKey)
+            defaults.removeObject(forKey: "seni.wakeAlarm")
+            if #available(iOS 26.0, *) { WakeAlarmService.shared.cancelAll() }
+        }
+        CornerModel.reloadWidgets()
+    }
+
     var isEntitled: Bool {
         subs.isSubscribed || (corner.snapshot?.isPremium() ?? false)
     }
@@ -85,7 +111,12 @@ final class AppModel {
     /// Called by onboarding once the user is in a corner (created or joined).
     func onboardingFinished() async {
         await reload()
-        if phase == .home { await askForNotifications() }
+        guard phase == .home else { return }
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        guard settings.authorizationStatus == .notDetermined else { return }
+        corner.onAllowNotifications = { [weak self] in Task { await self?.askForNotifications() } }
+        try? await Task.sleep(for: .seconds(1.6))   // let home arrive first
+        corner.asksForNotifications = true
     }
 
     func unlocked() async {

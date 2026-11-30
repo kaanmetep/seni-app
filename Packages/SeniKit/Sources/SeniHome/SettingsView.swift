@@ -56,7 +56,8 @@ struct SettingsView: View {
                     row("square.grid.2x2", "Sayaçlar", value: snap.map { "\($0.trackers.count)" }) { sheet = .trackers }
                     if let snap, !snap.isFull {
                         divider
-                        ShareLink(item: HomeCopy.inviteURL(snap), message: Text(verbatim: HomeCopy.shareMessage(snap))) {
+                        ShareLink(item: HomeCopy.inviteURL(snap), message: Text(verbatim: HomeCopy.shareMessage(snap)),
+                      preview: ShareInvite.preview(code: InviteCode.display(snap.inviteCode))) {
                             rowLabel("person.badge.plus", isCrew ? Text("Birini davet et") : Text("Davet anahtarı"),
                                      value: InviteCode.display(snap.inviteCode), chevron: "arrow.up.right")
                         }

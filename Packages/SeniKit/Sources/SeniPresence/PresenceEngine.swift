@@ -161,7 +161,7 @@ public final class PresenceEngine {
 
     /// Wipes local presence data (testing / sign-out).
     public func reset() {
-        geofence.stop()
+        if home != nil { geofence.stop() }
         motion.stop()
         store.reset()
         signals = PresenceSignals()

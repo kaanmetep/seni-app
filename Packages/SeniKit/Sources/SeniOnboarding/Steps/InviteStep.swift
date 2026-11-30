@@ -40,7 +40,8 @@ struct InviteStep: View {
         } aside: {
             TextAction("Sonra gönderirim", action: model.finish)
         } action: {
-            ShareLink(item: model.copy.inviteURL(rawCode), message: Text(verbatim: model.copy.shareMessage(rawCode))) {
+            ShareLink(item: model.copy.inviteURL(rawCode), message: Text(verbatim: model.copy.shareMessage(rawCode)),
+                      preview: ShareInvite.preview(code: code)) {
                 GoLabel("Davet et")
             }
             .buttonStyle(PressStyle())

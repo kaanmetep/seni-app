@@ -107,7 +107,8 @@ struct CrewTile: View {
     }
 
     private var seat: some View {
-        ShareLink(item: HomeCopy.inviteURL(snapshot), message: Text(verbatim: HomeCopy.shareMessage(snapshot))) {
+        ShareLink(item: HomeCopy.inviteURL(snapshot), message: Text(verbatim: HomeCopy.shareMessage(snapshot)),
+                      preview: ShareInvite.preview(code: InviteCode.display(snapshot.inviteCode))) {
             VStack(alignment: .leading, spacing: 0) {
                 Image(systemName: "plus")
                     .font(.system(size: 13, weight: .regular))
@@ -153,7 +154,8 @@ struct InviteTile: View {
                         .minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 8)
-                StatusIcon.waiting.view.frame(width: 96)
+                ThreadMark(snapshot.kind.figure, writesIn: false, width: 2.2)
+                    .frame(width: 100, height: 48)
             }
             Text(snapshot.kind == .crew ? "Anahtarı gruba gönder; katılan herkes burada belirir."
                                         : "Anahtarı gönder; katıldığı an burada belirecek.")
@@ -194,7 +196,8 @@ struct InviteTile: View {
             .accessibilityLabel(Text("Anahtarı kopyala"))
             .sensoryFeedback(.success, trigger: copied)
             .padding(.top, 16)
-            ShareLink(item: HomeCopy.inviteURL(snapshot), message: Text(verbatim: HomeCopy.shareMessage(snapshot))) {
+            ShareLink(item: HomeCopy.inviteURL(snapshot), message: Text(verbatim: HomeCopy.shareMessage(snapshot)),
+                      preview: ShareInvite.preview(code: InviteCode.display(snapshot.inviteCode))) {
                 HStack(spacing: 8) {
                     Text("Davet et")
                     Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .medium))

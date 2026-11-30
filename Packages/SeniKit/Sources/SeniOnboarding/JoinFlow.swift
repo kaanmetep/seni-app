@@ -90,6 +90,12 @@ struct JoinFlow: View {
             .rise(4)
         }
         .onAppear { focus = .code }
+        // all eight in: check right away, no extra tap
+        .onChange(of: code) { old, new in
+            if new.count == 8, old.count < 8 { Task { await check() } }
+            if new.count < 8, model.errorText != nil { model.errorText = nil }
+        }
+        .sensoryFeedback(.error, trigger: model.errorText) { _, new in new != nil }
     }
 
     private func check() async {
@@ -109,6 +115,8 @@ struct JoinFlow: View {
             focus = nil
             withAnimation(.smooth(duration: 0.6)) { model.wheelPosition = CGFloat(found.kind.wheelIndex) }
             withAnimation(Motion.ease(0.5)) { peek = found }
+            try? await Task.sleep(for: .milliseconds(700))
+            focus = .name
         } catch let error as CloudError {
             model.errorText = error.message
         } catch {

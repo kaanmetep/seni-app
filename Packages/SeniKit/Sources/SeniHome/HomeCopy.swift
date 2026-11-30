@@ -75,7 +75,7 @@ enum HomeCopy {
         switch n.kind {
         case "miss": String(localized: "\(name) seni özledi")
         case "poke": String(localized: "\(name) seni dürttü")
-        case "beat": String(localized: "\(name) kalbini gönderdi")
+        case "beat": String(localized: "\(name) kalp atışını gönderdi")
         default: String(localized: "\(name) herkesi çağırdı")
         }
     }

@@ -31,7 +31,9 @@ public final class MotionActivityReader {
         }
     }
 
+    /// Touching the manager before permission can show the prompt: only stop what was started.
     func stop() {
+        guard running else { return }
         manager.stopActivityUpdates()
         running = false
     }

@@ -78,8 +78,13 @@ enum HomeCopy {
         return String(localized: "\(hours / 24) gün önce")
     }
 
+    /// "Arda'yı bekliyoruz." with the name typed during onboarding (kept on this phone only).
     static func waitingTitle(_ s: CornerSnapshot) -> String {
-        s.kind == .crew ? String(localized: "Grubunu bekliyoruz.") : String(localized: "Onu bekliyoruz.")
+        if s.kind == .crew { return String(localized: "Grubunu bekliyoruz.") }
+        if let other = DraftStore().load()?.otherName.trimmingCharacters(in: .whitespacesAndNewlines), !other.isEmpty {
+            return TurkishSuffix.accusative(other) + " " + String(localized: "bekliyoruz.")
+        }
+        return String(localized: "Onu bekliyoruz.")
     }
 
     static func shareMessage(_ s: CornerSnapshot) -> String {

@@ -11,8 +11,16 @@ Apple sign-in only, crew max 6, commit + push to main at every step.
   distance without leaking coordinates, nudge rate limit, premium, leave/ownership, account deletion).
 - Apple provider enabled (client id app.getseni.ios).
 
-## Next
-App client (SeniCloud), Apple sign-in, paywall, invite/join, home, settings, widgets, presence sync, push.
+- App: SeniCloud client, Apple sign-in (+ DEBUG test accounts), paywall (StoreKit 2, local .storekit),
+  create corner at save, invite with the real key, "Davetim var" join flow, "Hesabım var" sign-in,
+  home (partner/crew/waiting, my status + picker, heart: tap = özledim, hold = kalp atışı, live trackers,
+  reunion date), settings (names, dates, trackers editor, automatic status, distance/steps sharing, app icon,
+  subscription, legal, leave/sign out/delete account), widgets (status small/medium/lock screen with an
+  interactive "Özledim", days, countdown, score, distance; nudge glow on the widget), push (Edge Function
+  `notify` + triggers: özledim, kalp atışı, "eve vardı", silent refresh), presence → server sync.
+- Verified in the simulator end to end with test users: fresh onboarding → corner on the server → home;
+  join with a key; nudge from app and from the widget; status change; reunion date; crew corner (amber);
+  locked paywall when the subscription lapses; Release build compiles; 24 unit tests + 49 backend checks.
 
 ## Waiting on Kaan
 - APNs key (.p8 + Key ID) → push notifications.

@@ -57,7 +57,9 @@ Packages/SeniKit/                Everything else, as a local Swift package with 
     OnboardingModel.swift        @Observable state; saves the draft on every change.
     OnboardingCopy.swift         All kind/name-dependent sentences.
     StepScaffold.swift           Shared layout: top bar, content, bottom row (note + forward button).
-    Steps/                       One file per screen: Who, Hero, Trackers, About, Preview, Save, Invite.
+    Steps/                       One file per screen: Who, Hero, Trackers, About, Preview, (paywall injected), Save, Invite, SignInSheet.
+    JoinFlow.swift               "Davetim var": key → "Kaan seni bekliyor." → name → Apple → joined.
+    AppleSignIn.swift            Sign in with Apple button + nonce; DEBUG `-seniTestUser email pw` uses a test account.
   Tests/SeniCoreTests/           Unit tests for SeniCore (PresenceTests = resolver rules, alarm times).
 scripts/                         generate.sh, run-sim.sh, run-device.sh, test.sh, make-icons.sh (all 3 icons from the mark geometry)
 ```
@@ -76,7 +78,9 @@ scripts/                         generate.sh, run-sim.sh, run-device.sh, test.sh
 
 - `scripts/run-sim.sh` build + launch in the simulator
 - `scripts/run-device.sh` build + install + launch on a connected iPhone (team X7LR832FZJ, bundle `app.getseni.ios`)
-- `scripts/test.sh` SeniCore unit tests
+- `scripts/test.sh` unit tests · `python3 -I scripts/backend-test.py` backend E2E (RLS, invites, capacity…)
+- `scripts/sql.sh <file>` / `scripts/sql.sh -e "select …"` run SQL on Supabase (needs Secrets/supabase.env)
+- Simulator E2E: `xcrun simctl launch booted app.getseni.ios -seniTestUser <email> <pw> -seniFakePremium` (test users in Secrets/test-users.env)
 - Debug: launch with `-seniStep N` (OnboardingStep raw value) to open straight on a screen, e.g. `xcrun simctl launch booted app.getseni.ios -seniStep 4`
 
 ## Not built yet

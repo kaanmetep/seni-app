@@ -100,7 +100,10 @@ copy is in `project.yml` (Turkish, "tam konumun telefonundan çıkmaz").
 - Alternate app icons: offered to the user (never switched silently; iOS shows its own alert).
 - Domain: getseni.app preferred (seni.love rejected, seni.app is a $300 premium).
 
+## Built overnight (2026-11-30), see docs/NIGHT.md and docs/APPSTORE.md
+Backend on Supabase (own project `seni`, eu-central-1), Apple sign-in, hard paywall (one subscription covers
+the corner), save/invite/join, home, settings, widgets, push, presence sync, "kalp atışı".
+Repo: github.com/kaanmetep/seni-app (main, pushed at every step).
+
 ## Not built yet
-Auth, backend (plan: reuse KnowUsBetter's Node + Supabase + APNs, separate project), widget extension
-+ App Group, home screen, paywall, analytics, localization beyond Turkish, Android.
-Nothing in /Users/kaan/Seni is committed yet (repo initialised, no commits).
+Android, English, server-side receipt verification, analytics.

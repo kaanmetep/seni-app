@@ -4,16 +4,15 @@ import SwiftUI
 
 /// The preview, without a headline: their own home screen, as it will look tomorrow morning.
 /// A big iPhone rises from the bottom, its home screen wearing their widgets with believable
-/// numbers: both of them side by side (the other one asleep, "alarmına 7 dk var"), then one
-/// small widget per tracker they chose. Tapping your own tile changes your status; touching
-/// the phone lifts it a little towards you, like picking it up.
+/// numbers: both of them side by side (the other one asleep, "alarmına 7 dk var"), then
+/// two drawn day counters and two notifications. Your own tile changes place on its own
+/// every few seconds (and on tap).
 /// Bottom-left: an offer to switch the home-screen icon to the chosen kind's mark
 /// (only shown when it differs from the current icon; iOS confirms the switch itself).
 struct PreviewStep: View {
     let model: OnboardingModel
     @State private var iconDone = false
     @State private var place: Place = .home
-    @State private var isLifted = false
 
     enum Place: CaseIterable {
         case home, out, onTheWay
@@ -43,22 +42,22 @@ struct PreviewStep: View {
     var body: some View {
         StepScaffold(model: model, showsWordmark: true) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    LiveDot()
-                    Text("Kutuna dokun, durumun değişsin.")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Palette.mute)
-                }
-                .padding(.top, 10)
-                .rise(1)
                 phone
-                    .padding(.top, 14)
+                    .padding(.top, 18)
                     .rise(2, base: 0.1, .phone)
             }
         } aside: {
             iconOffer
         } action: {
             GoButton("Hadi kuralım", action: model.goNext)
+        }
+        .task {
+            // your tile lives on its own: every few seconds you're somewhere else
+            try? await Task.sleep(for: .seconds(2.4))
+            while !Task.isCancelled {
+                withAnimation(Motion.ease(0.9)) { place = place.next }
+                try? await Task.sleep(for: .seconds(2.6))
+            }
         }
     }
 
@@ -72,10 +71,6 @@ struct PreviewStep: View {
             // room above and beside the phone so its glow isn't cut by the fade mask
             let room: CGFloat = 70
             PhoneMock(width: width) { homeScreen }
-                .offset(y: isLifted ? -16 : 0)
-                .scaleEffect(isLifted ? 1.012 : 1, anchor: .bottom)
-                .shadow(color: .black.opacity(isLifted ? 0.55 : 0), radius: 30, y: 24)
-                .animation(Motion.ease(0.5), value: isLifted)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, room)
                 .mask(alignment: .top) {
@@ -87,12 +82,6 @@ struct PreviewStep: View {
                         .padding(.horizontal, -room)
                 }
                 .padding(.top, -room)
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { _ in if !isLifted { isLifted = true } }
-                        .onEnded { _ in isLifted = false }
-                )
-                .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: isLifted) { _, now in now }
         }
     }
 
@@ -147,18 +136,10 @@ struct PreviewStep: View {
 
     /// Two notifications, newest first: what the other side does without typing a word.
     private var notes: [(String, String, String)] {
-        let other = model.copy.otherDisplayName
-        switch kind {
-        case .love:
-            return [(other, String(localized: "seni özledi."), String(localized: "şimdi")),
-                    (other, String(localized: "eve vardı."), String(localized: "4 dk önce"))]
-        case .bff:
-            return [(other, String(localized: "seni dürttü."), String(localized: "şimdi")),
-                    (other, String(localized: "eve vardı."), String(localized: "4 dk önce"))]
-        case .crew:
-            return [(other, String(localized: "Ece herkesi çağırıyor."), String(localized: "şimdi")),
-                    (other, String(localized: "Can eve vardı."), String(localized: "4 dk önce"))]
-        }
+        let other = kind == .crew ? String(localized: "Ece") : model.copy.otherDisplayName
+        let app = String(localized: "Seni")
+        return [(app, String(localized: "\(TurkishSuffix.genitive(other)) alarmının bitmesine 7 dk kaldı."), String(localized: "şimdi")),
+                (app, String(localized: "\(other) eve vardı."), String(localized: "4 dk önce"))]
     }
 
     private var myTile: StatusTile {
@@ -214,43 +195,54 @@ struct PreviewStep: View {
     }
 }
 
-/// A small widget in the tracker shelf's language: the drawing, lit, over one serif number.
+/// A small widget in the tracker shelf's language: the drawing set large and off-axis,
+/// running out of the top-right corner (cropped by the widget's edge, lit from inside),
+/// the number low on the left. Asymmetric on purpose.
 private struct ArtWidget: View {
     let tracker: Tracker
     let number: String
     let unit: String
+    @Environment(\.neonTint) private var tint
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 26, style: .continuous) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        ZStack(alignment: .bottomLeading) {
+            // a little light where the drawing sits
+            Circle()
+                .fill(tint.glow.color.opacity(0.16))
+                .frame(width: 120, height: 120)
+                .blur(radius: 30)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .offset(x: 20, y: -24)
             TrackerArt(for: tracker, isLit: true)
-                .frame(height: 50)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Spacer(minLength: 6)
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(verbatim: number)
-                    .font(Typography.serif(40))
-                    .tracking(-1.2)
-                    .foregroundStyle(Palette.ink)
-                Text(verbatim: unit)
+                .frame(width: 96, height: 96)
+                .rotationEffect(.degrees(-8))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .offset(x: 18, y: -14)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(verbatim: number)
+                        .font(Typography.serif(42))
+                        .tracking(-1.3)
+                        .foregroundStyle(Palette.ink)
+                    Text(verbatim: unit)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.ink.opacity(0.6))
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                Text(verbatim: tracker.title)
                     .font(.system(size: 11))
                     .foregroundStyle(Palette.ink.opacity(0.6))
+                    .lineLimit(1)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            Text(verbatim: tracker.title)
-                .font(.system(size: 11))
-                .foregroundStyle(Palette.ink.opacity(0.6))
-                .lineLimit(1)
-                .padding(.top, 3)
+            .padding(15)
         }
-        .padding(15)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .aspectRatio(1, contentMode: .fit)
-        .background(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(Palette.surface.opacity(0.92))
-                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Palette.ink.opacity(0.08)))
-                .shadow(color: .black.opacity(0.45), radius: 18, y: 12)
-        )
+        .background(shape.fill(Palette.surface.opacity(0.92)))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Palette.ink.opacity(0.08)))
+        .background(shape.fill(.black.opacity(0.01)).shadow(color: .black.opacity(0.45), radius: 18, y: 12))
     }
 }

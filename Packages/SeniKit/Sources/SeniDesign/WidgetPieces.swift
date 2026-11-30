@@ -29,10 +29,14 @@ public struct StatusTile: View {
                 .lineLimit(1)
             // the icon takes whatever height is left, so the tile fits any widget size
             icon.view
+                .id(icon)
+                .transition(.blurReplace)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(.top, 10)
                 .padding(.bottom, 6)
             Text(status)
+                .id(status)
+                .transition(.blurReplace)
                 .font(Typography.serif(21))
                 .tracking(-0.25)
                 .foregroundStyle(Palette.ink.opacity(isDimmed ? 0.5 : 1))

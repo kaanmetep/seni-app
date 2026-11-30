@@ -40,4 +40,13 @@ final class SeniCoreTests: XCTestCase {
             XCTAssertEqual(ids.count, Set(ids).count, "\(kind)")
         }
     }
+
+    func testGenitive() {
+        XCTAssertEqual(TurkishSuffix.genitive("Elif"), "Elif'in")
+        XCTAssertEqual(TurkishSuffix.genitive("Ece"), "Ece'nin")
+        XCTAssertEqual(TurkishSuffix.genitive("Kaan"), "Kaan'ın")
+        XCTAssertEqual(TurkishSuffix.genitive("Umut"), "Umut'un")
+        XCTAssertEqual(TurkishSuffix.genitive("Gül"), "Gül'ün")
+        XCTAssertEqual(TurkishSuffix.accusative("Ece"), "Ece'yi")
+    }
 }

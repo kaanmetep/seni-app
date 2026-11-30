@@ -76,18 +76,13 @@ struct WhoStep: View {
 
     // MARK: Question
 
-    /// Its own layer: a short hairline, then the question in Caslon's regular weight, the same
-    /// family as the answers but clearly a voice above them.
+    /// Its own layer: the question in Caslon's regular weight, the same family as the answers
+    /// but clearly a voice above them.
     private var question: some View {
-        HStack(spacing: 12) {
-            Rectangle()
-                .fill(Palette.ink.opacity(0.35))
-                .frame(width: 22, height: 1)
-            Text("seni'yi kiminle kullanacaksın?")
-                .font(Typography.serifRegular(19))
-                .tracking(-0.1)
-                .foregroundStyle(Palette.ink.opacity(0.72))
-        }
+        Text("seni'yi kiminle kullanacaksın?")
+            .font(Typography.serifRegular(19))
+            .tracking(-0.1)
+            .foregroundStyle(Palette.ink.opacity(0.72))
     }
 
     // MARK: Mark

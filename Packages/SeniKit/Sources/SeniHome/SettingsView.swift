@@ -287,7 +287,7 @@ struct SettingsView: View {
     }
 
     private var alarmWho: String {
-        if isCrew { return String(localized: "grubun") }
+        if isCrew { return String(localized: "gruptakiler") }
         return snap?.partner?.name ?? String(localized: "o")
     }
 

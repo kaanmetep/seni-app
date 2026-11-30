@@ -98,5 +98,5 @@ Fixed on the way:
   "davet bekliyor", score had no names, empty countdown/distance were a bare dash, "Kavuşma günü" for friends.
 - App display name is lowercase "seni".
 
-Not verified here: push delivery (no APNs key yet), real Sign in with Apple and StoreKit purchase, device install
+Not verified here: the wake-up alarm (the AlarmKit permission alert does not take taps in the simulator), push delivery (no APNs key yet), real Sign in with Apple and StoreKit purchase, device install
 (the phone was unavailable again).

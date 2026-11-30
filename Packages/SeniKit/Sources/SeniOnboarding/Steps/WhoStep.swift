@@ -9,6 +9,7 @@ import SwiftUI
 struct WhoStep: View {
     let model: OnboardingModel
     @Namespace private var underline
+    @Environment(\.neonTint) private var tint
 
     private var kinds: [ConnectionKind] { ConnectionKind.allCases }
     private var chosen: ConnectionKind { model.draft.kind }
@@ -41,19 +42,20 @@ struct WhoStep: View {
                      bottomDelay: isOpening ? wordsAt : 0.2, bottomEntrance: entrance) {
             VStack(alignment: .leading, spacing: 0) {
                 mark
+                    .parallax(-7)
                     .padding(.horizontal, -28)
                     .padding(.top, OnboardingLayout.markTop)
                 Spacer(minLength: 20)
-                Text("seni'yi kiminle kullanacaksın?")
-                    .font(.system(size: 16, weight: .regular))
-                    .foregroundStyle(Palette.mute)
-                    .padding(.bottom, 14)
+                question
+                    .padding(.bottom, 20)
+                    .parallax(2)
                     .rise(0, base: wordsAt, entrance)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(kinds.enumerated()), id: \.element) { index, kind in
                         choice(kind).rise(index + 1, base: wordsAt, entrance)
                     }
                 }
+                .parallax(4)
                 Spacer(minLength: 12)
             }
         } aside: {
@@ -72,6 +74,22 @@ struct WhoStep: View {
         }
     }
 
+    // MARK: Question
+
+    /// Its own layer: a short hairline, then the question in Caslon's regular weight, the same
+    /// family as the answers but clearly a voice above them.
+    private var question: some View {
+        HStack(spacing: 12) {
+            Rectangle()
+                .fill(Palette.ink.opacity(0.35))
+                .frame(width: 22, height: 1)
+            Text("seni'yi kiminle kullanacaksın?")
+                .font(Typography.serifRegular(19))
+                .tracking(-0.1)
+                .foregroundStyle(Palette.ink.opacity(0.72))
+        }
+    }
+
     // MARK: Mark
 
     /// Only the chosen kind's mark is on stage. A new view per kind, so every switch
@@ -79,17 +97,41 @@ struct WhoStep: View {
     private var mark: some View {
         ZStack {
             LightBurst(trigger: chosen)
-            ThreadMark(chosen.figure,
-                       delay: isOpening && !hasSwitched ? 0.25 : 0.12,
-                       duration: isOpening && !hasSwitched ? ThreadMark.openingDuration : 1.55,
-                       respondsToTouch: true)
-                .id(switchCount)
-                .transition(.asymmetric(
-                    insertion: .identity,
-                    removal: .modifier(active: Dissolve(amount: 1), identity: Dissolve(amount: 0))
-                ))
+                .parallax(-6)
+            markLayer(touch: true)
         }
         .aspectRatio(ThreadFigure.aspect, contentMode: .fit)
+        .background(alignment: .top) {
+            // the thread is a horizon: the mark shows faintly in a dark glass floor beneath it
+            GeometryReader { geo in
+                markLayer(touch: false)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .scaleEffect(x: 1, y: -1)
+                    .offset(y: geo.size.height * 0.985 - 28)
+                    .blur(radius: 2.5)
+                    .opacity(0.17)
+                    .mask(alignment: .top) {
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: geo.size.height * 0.55)
+                            .offset(y: geo.size.height * 0.985 - 28)
+                    }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// The mark itself; also drawn upside down as its reflection, in step with the original.
+    private func markLayer(touch: Bool) -> some View {
+        ThreadMark(chosen.figure,
+                   delay: isOpening && !hasSwitched ? 0.25 : 0.12,
+                   duration: isOpening && !hasSwitched ? ThreadMark.openingDuration : 1.55,
+                   respondsToTouch: touch)
+            .id(switchCount)
+            .transition(.asymmetric(
+                insertion: .identity,
+                removal: .modifier(active: Dissolve(amount: 1), identity: Dissolve(amount: 0))
+            ))
     }
 
     // MARK: Choices
@@ -106,8 +148,23 @@ struct WhoStep: View {
                 .displayStyle(46)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .opacity(isChosen ? 1 : 0.26)
-                .scaleEffect(isChosen ? 1 : 0.94, anchor: .leading)
+                // depth of field: the chosen word is in focus, the others sit further back
+                .opacity(isChosen ? 1 : 0.24)
+                .blur(radius: isChosen ? 0 : 1.4)
+                .scaleEffect(isChosen ? 1 : 0.9, anchor: .leading)
+                .background(alignment: .leading) {
+                    if isChosen {
+                        // the light the neon underline throws up onto its word
+                        Ellipse()
+                            .fill(tint.bloom.color)
+                            .frame(width: 260, height: 70)
+                            .blur(radius: 38)
+                            .opacity(0.2)
+                            .offset(x: -10, y: 16)
+                            .matchedGeometryEffect(id: "pool", in: underline)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .padding(.bottom, 12)
                 .overlay(alignment: .bottomLeading) {
                     if isChosen {

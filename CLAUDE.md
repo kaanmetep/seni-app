@@ -36,6 +36,7 @@ Packages/SeniKit/                Everything else, as a local Swift package with 
     Wordmark.swift               "seni" from Libre Caslon glyph outlines; the i's dot is a neon heart (lights after the opening mark, beats on tap).
     Haptics.swift                Named haptic phrases (heartbeat, clink, ripple, softBeat) = each mark's signature.
     ScenePieces.swift            NoteCard (notification-like), CountUpNumber, ScoreNumber, ThreadDivider.
+    Parallax.swift               Tilt (CoreMotion, smoothed) + `.parallax(depth)`: layers drift a few points with the phone's tilt; off with Reduce Motion.
     LightMotes.swift             Faint dust drifting up through the light (first screen), LiveDot.
     LineIcons.swift              Hand-drawn status icons (home, out, on the way, waiting, sleeping, coffee, book).
     TrackerArt.swift             Line drawing per tracker (calendar, hourglass, swirl = Tuvalet ligi, pins = km, footsteps…), accent lit when chosen.

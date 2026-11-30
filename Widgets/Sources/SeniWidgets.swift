@@ -269,15 +269,69 @@ private struct NumberFace: View {
     }
 }
 
+/// The round lock-screen face: a number, its unit underneath, on iOS's own disc.
+private struct CircularFace: View {
+    let number: String
+    let unit: String?
+    var body: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: -1) {
+                Text(verbatim: number)
+                    .font(Typography.serif(20))
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                if let unit { Text(verbatim: unit).font(.system(size: 9, weight: .medium)) }
+            }
+            .padding(4)
+            .widgetAccentable()
+        }
+    }
+}
+
+struct DaysView: View {
+    let entry: CornerEntry
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        if let s = entry.snapshot {
+            if family == .accessoryCircular {
+                CircularFace(number: "\(s.daysTogether)", unit: String(localized: "gün"))
+            } else {
+                NumberFace(top: s.kind == .love ? String(localized: "Birlikte") : String(localized: "Kaç gündür"),
+                           number: "\(s.daysTogether)", unit: String(localized: "gün"), kind: s.kind)
+            }
+        } else if family == .accessoryCircular {
+            CircularFace(number: "–", unit: nil)
+        } else { OpenAppHint() }
+    }
+}
+
+struct CountdownView: View {
+    let entry: CornerEntry
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        if let s = entry.snapshot {
+            let days = s.daysUntilReunion
+            if family == .accessoryCircular {
+                CircularFace(number: days.map { $0 == 0 ? String(localized: "Bugün") : "\($0)" } ?? "–",
+                             unit: days.map { $0 == 0 ? nil : String(localized: "gün") } ?? nil)
+            } else if let days {
+                NumberFace(top: s.kind == .love ? String(localized: "Kavuşmaya") : String(localized: "Buluşmaya"),
+                           number: days == 0 ? String(localized: "Bugün") : "\(days)",
+                           unit: days == 0 ? nil : String(localized: "gün"), kind: s.kind)
+            } else {
+                NumberFace(top: String(localized: "Kavuşma günü"), number: "–", unit: nil, kind: s.kind)
+            }
+        } else if family == .accessoryCircular {
+            CircularFace(number: "–", unit: nil)
+        } else { OpenAppHint() }
+    }
+}
+
 struct DaysWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "days", provider: CornerProvider()) { entry in
-            Group {
-                if let s = entry.snapshot {
-                    NumberFace(top: s.kind == .love ? String(localized: "Birlikte") : String(localized: "Kaç gündür"),
-                               number: "\(s.daysTogether)", unit: String(localized: "gün"), kind: s.kind)
-                } else { OpenAppHint() }
-            }
+            DaysView(entry: entry)
             .containerBackground(for: .widget) { WidgetBackdrop(kind: entry.snapshot?.kind ?? .love) }
         }
         .configurationDisplayName("Gün sayacı")
@@ -289,22 +343,12 @@ struct DaysWidget: Widget {
 struct CountdownWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "countdown", provider: CornerProvider()) { entry in
-            Group {
-                if let s = entry.snapshot {
-                    if let days = s.daysUntilReunion {
-                        NumberFace(top: s.kind == .love ? String(localized: "Kavuşmaya") : String(localized: "Buluşmaya"),
-                                   number: days == 0 ? String(localized: "Bugün") : "\(days)",
-                                   unit: days == 0 ? nil : String(localized: "gün"), kind: s.kind)
-                    } else {
-                        NumberFace(top: String(localized: "Kavuşma günü"), number: "–", unit: nil, kind: s.kind)
-                    }
-                } else { OpenAppHint() }
-            }
+            CountdownView(entry: entry)
             .containerBackground(for: .widget) { WidgetBackdrop(kind: entry.snapshot?.kind ?? .love) }
         }
         .configurationDisplayName("Geri sayım")
         .description("Kavuşmaya ya da buluşmaya kaç gün kaldı.")
-        .supportedFamilies([.systemSmall])
+        .supportedFamilies([.systemSmall, .accessoryCircular])
     }
 }
 

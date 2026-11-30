@@ -51,7 +51,7 @@ struct PreviewStep: View {
                     .padding(.top, 8)
                     .rise(1)
                 phone
-                    .padding(.top, 14)
+                    .padding(.top, 26)
                     .rise(2, base: 0.1, .phone)
             }
         } aside: {
@@ -157,33 +157,15 @@ struct PreviewStep: View {
                 .frame(width: 338)
                 .animation(Motion.ease(0.6), value: place)
                 .sensoryFeedback(.selection, trigger: place)
-            appRow
-                .padding(.top, 20)
             HStack(spacing: 22) {
                 ArtWidget(tracker: sinceTracker, number: "\(model.daysTogether)", unit: String(localized: "gün"))
                 ArtWidget(tracker: untilTracker, number: "12", unit: String(localized: "gün kaldı"))
             }
             .frame(width: 338)
-            .padding(.top, 18)
+            .padding(.top, 22)
             Spacer(minLength: 0)
         }
         .padding(.top, 66)
-    }
-
-    /// A row of apps in iOS's dark icon style, with their names: the quickest way to read
-    /// "this is my home screen". Their own app sits among them.
-    private var appRow: some View {
-        HStack(spacing: 0) {
-            AppTile(symbol: "message.fill", color: Color(hex: 0x5BD06A), name: String(localized: "Mesajlar"))
-            AppTile(symbol: "camera.fill", color: Color(hex: 0xB9B4B0), name: String(localized: "Kamera"))
-            AppTile(symbol: "photo.fill", color: Color(hex: 0xF2B45A), name: String(localized: "Fotoğraflar"))
-            VStack(spacing: 6) {
-                AppIconThumb(kind, size: 62)
-                Text(verbatim: "Seni").appName()
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .frame(width: 350)
     }
 
     /// iOS's lock screen: the date, the big clock, their lock-screen widget under it, and
@@ -194,18 +176,29 @@ struct PreviewStep: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Palette.ink.opacity(0.85))
                 .padding(.bottom, 8)
-            Text(Date.now, format: .dateTime.day().month(.wide).weekday(.wide))
-                .font(.system(size: 21, weight: .semibold))
-                .foregroundStyle(Palette.ink.opacity(0.78))
-                .environment(\.locale, Locale(identifier: "tr_TR"))
+            // the date line with their inline widget beside it
+            HStack(spacing: 7) {
+                Text(Date.now, format: .dateTime.weekday(.abbreviated).day())
+                    .environment(\.locale, Locale(identifier: "tr_TR"))
+                Image(systemName: kind == .crew ? "house.fill" : "moon.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                Text(verbatim: inlineText)
+            }
+            .font(.system(size: 21, weight: .semibold))
+            .foregroundStyle(Palette.ink.opacity(0.78))
+            .lineLimit(1)
             Text(verbatim: "9:41")
                 .font(.system(size: 112, weight: .semibold))
                 .tracking(-2)
                 .foregroundStyle(Palette.ink.opacity(0.94))
                 .shadow(color: kind.tint.glow.color.opacity(0.25), radius: 30)
                 .padding(.top, -12)
-            lockWidget
-                .padding(.top, 2)
+            HStack(spacing: 12) {
+                lockWidget
+                LockCircle(number: "\(model.daysTogether)", unit: String(localized: "gün"))
+                LockCircle(number: "12", unit: String(localized: "gün"), ring: 0.6)
+            }
+            .padding(.top, 2)
             VStack(spacing: 8) {
                 ForEach(Array(notes.enumerated()), id: \.offset) { index, note in
                     NoteCard(name: note.0, text: note.1, time: note.2, figure: kind.figure)
@@ -215,7 +208,7 @@ struct PreviewStep: View {
                         .rise(8 + index * 3, base: 0.4)
                 }
             }
-            .padding(.top, 150)
+            .padding(.top, 140)
             Spacer(minLength: 0)
             HStack {
                 LockButton(symbol: "flashlight.off.fill")
@@ -234,12 +227,17 @@ struct PreviewStep: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// What the inline widget beside the date says.
+    private var inlineText: String {
+        kind == .crew ? String(localized: "3'ü evde") : String(localized: "\(model.copy.otherDisplayName) uyuyor")
+    }
+
     /// The rectangular lock-screen widget: monochrome, as iOS tints it.
     private var lockWidget: some View {
         let sleeping = kind != .crew
-        return HStack(spacing: 10) {
+        return HStack(spacing: 8) {
             (sleeping ? StatusIcon.sleeping : StatusIcon.home).view
-                .frame(width: 44, height: 34)
+                .frame(width: 36, height: 28)
                 .saturation(0)
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: model.copy.otherDisplayName)
@@ -253,9 +251,9 @@ struct PreviewStep: View {
             .lineLimit(1)
         }
         .foregroundStyle(Palette.ink.opacity(0.82))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.ink.opacity(0.08)))
+        .padding(.horizontal, 10)
+        .frame(width: 170, height: 72, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.ink.opacity(0.08)))
     }
 
     private var sinceTracker: Tracker {
@@ -273,7 +271,7 @@ struct PreviewStep: View {
         let other = kind == .crew ? String(localized: "Ece") : model.copy.otherDisplayName
         let app = String(localized: "Seni")
         return [(app, String(localized: "\(TurkishSuffix.genitive(other)) alarmının bitmesine 7 dk kaldı."), String(localized: "şimdi")),
-                (app, String(localized: "\(other) eve vardı."), String(localized: "4 dk önce"))]
+                (app, String(localized: "\(other) eve vardı."), String(localized: "4 saat önce"))]
     }
 
     private var myTile: StatusTile {
@@ -381,25 +379,6 @@ private struct ArtWidget: View {
     }
 }
 
-/// One app on the home screen, in iOS's dark icon style: a black squircle, a colored glyph.
-private struct AppTile: View {
-    let symbol: String
-    let color: Color
-    let name: String
-
-    var body: some View {
-        VStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 62 * 0.225, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0x252122), Color(hex: 0x141213)], startPoint: .top, endPoint: .bottom))
-                .overlay(RoundedRectangle(cornerRadius: 62 * 0.225, style: .continuous).strokeBorder(Palette.ink.opacity(0.08)))
-                .overlay(Image(systemName: symbol).font(.system(size: 27, weight: .medium)).foregroundStyle(color))
-                .frame(width: 62, height: 62)
-            Text(verbatim: name).appName()
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
 /// Flashlight / camera at the bottom of the lock screen.
 private struct LockButton: View {
     let symbol: String
@@ -408,12 +387,6 @@ private struct LockButton: View {
             .fill(Palette.ink.opacity(0.12))
             .frame(width: 50, height: 50)
             .overlay(Image(systemName: symbol).font(.system(size: 19)).foregroundStyle(Palette.ink.opacity(0.9)))
-    }
-}
-
-private extension Text {
-    func appName() -> some View {
-        font(.system(size: 12)).foregroundStyle(Palette.ink.opacity(0.85)).lineLimit(1)
     }
 }
 
@@ -476,5 +449,36 @@ private struct LockScreenDrawing: View {
             stem.move(to: CGPoint(x: lockBody.midX, y: hole.maxY)); stem.addLine(to: CGPoint(x: lockBody.midX, y: hole.maxY + 5))
             glow.stroke(stem, with: .color(tint.mark.color), style: StrokeStyle(lineWidth: 2, lineCap: .round))
         }
+    }
+}
+
+/// A round lock-screen widget: iOS's soft disc, a number, its unit; optionally a ring
+/// filling up (the countdown).
+private struct LockCircle: View {
+    let number: String
+    let unit: String
+    var ring: Double? = nil
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Palette.ink.opacity(0.08))
+            if let ring {
+                Circle()
+                    .trim(from: 0, to: ring)
+                    .stroke(Palette.ink.opacity(0.82), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(4)
+            }
+            VStack(spacing: -2) {
+                Text(verbatim: number)
+                    .font(Typography.serif(22))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(verbatim: unit).font(.system(size: 10, weight: .medium))
+            }
+            .padding(8)
+        }
+        .foregroundStyle(Palette.ink.opacity(0.85))
+        .frame(width: 72, height: 72)
     }
 }

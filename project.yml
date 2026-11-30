@@ -70,7 +70,7 @@ targets:
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Seni
+        INFOPLIST_KEY_CFBundleDisplayName: seni
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
@@ -120,12 +120,12 @@ targets:
         PRODUCT_NAME: SeniWidgets
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Seni
+        INFOPLIST_KEY_CFBundleDisplayName: seni
         SKIP_INSTALL: YES
     info:
       path: Widgets/Info.plist
       properties:
-        CFBundleDisplayName: Seni
+        CFBundleDisplayName: seni
         AppIdentifierPrefix: $(AppIdentifierPrefix)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

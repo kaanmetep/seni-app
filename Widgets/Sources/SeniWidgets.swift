@@ -142,19 +142,24 @@ struct StatusWidgetView: View {
         .environment(\.neonTint, entry.snapshot?.kind.tint ?? .rose)
     }
 
-    private func tile(_ m: CornerSnapshot.Member?, snap: CornerSnapshot, dim: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Caption(text: m?.name ?? (snap.kind == .crew ? "Grup" : "O"))
+    /// One person. Nobody yet = waiting for the invite; a person without a status says so plainly.
+    private func tile(_ m: CornerSnapshot.Member?, snap: CornerSnapshot, dim: Bool = false, isMe: Bool = false) -> some View {
+        let title: String = m == nil ? StatusLook.title(nil)
+            : (m?.status == nil ? (isMe ? String(localized: "Durum seç") : String(localized: "Henüz yok")) : StatusLook.title(m?.status?.state))
+        let meta: String = m == nil ? String(localized: "davet bekliyor")
+            : (m?.status.map { ago($0.since, now: entry.date) } ?? (isMe ? String(localized: "uygulamada") : ""))
+        return VStack(alignment: .leading, spacing: 0) {
+            Caption(text: isMe ? String(localized: "Sen") : (m?.name ?? (snap.kind == .crew ? "Grup" : "O")))
             StatusLook.icon(m?.status?.state).view
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(.vertical, 8)
-            Text(verbatim: StatusLook.title(m?.status?.state))
+            Text(verbatim: title)
                 .font(Typography.serif(21))
                 .tracking(-0.3)
-                .foregroundStyle(Palette.ink.opacity(dim ? 0.5 : 1))
+                .foregroundStyle(Palette.ink.opacity(dim || m?.status == nil ? 0.5 : 1))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text(verbatim: m?.status.map { ago($0.since, now: entry.date) } ?? String(localized: "davet bekliyor"))
+            Text(verbatim: meta)
                 .font(.system(size: 10.5))
                 .foregroundStyle(Palette.ink.opacity(0.6))
                 .lineLimit(1)
@@ -171,7 +176,7 @@ struct StatusWidgetView: View {
             tile(snap.partner, snap: snap, dim: snap.partner == nil)
             Rectangle().fill(Palette.hairline).frame(width: 1).padding(.vertical, 4)
             VStack(alignment: .leading, spacing: 0) {
-                tile(snap.myself, snap: snap)
+                tile(snap.myself, snap: snap, isMe: true)
                 if let n = snap.lastNudge, entry.date.timeIntervalSince(n.at) < 3 * 3600, let from = snap.member(n.from) {
                     // they just missed you: the heart glows with their name
                     HStack(spacing: 5) {
@@ -240,6 +245,8 @@ private struct NumberFace: View {
     let number: String
     let unit: String?
     let kind: ConnectionKind
+    /// A quiet line under the number ("Selin önde", "uygulamada tarih seç").
+    var note: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -258,6 +265,13 @@ private struct NumberFace: View {
                 if let unit {
                     Text(verbatim: unit).font(.system(size: 11)).foregroundStyle(Palette.ink.opacity(0.6))
                 }
+            }
+            if let note {
+                Text(verbatim: note)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Palette.ink.opacity(0.6))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             Capsule()
                 .fill(kind.tint.mark.color)
@@ -323,7 +337,8 @@ struct CountdownView: View {
                            number: days == 0 ? String(localized: "Bugün") : "\(days)",
                            unit: days == 0 ? nil : String(localized: "gün"), kind: s.kind)
             } else {
-                NumberFace(top: String(localized: "Kavuşma günü"), number: "–", unit: nil, kind: s.kind)
+                NumberFace(top: s.kind == .love ? String(localized: "Kavuşma günü") : String(localized: "Buluşma günü"),
+                           number: "–", unit: nil, kind: s.kind, note: String(localized: "uygulamada tarih seç"))
             }
         } else if family == .accessoryCircular {
             CircularFace(symbol: "hourglass", number: "–", unit: nil)
@@ -361,8 +376,12 @@ struct ScoreWidget: Widget {
             Group {
                 if let s = entry.snapshot, let t = s.trackers.first(where: { $0.style == .versus }) {
                     let mine = t.count(for: s.me)
-                    let theirs = s.others.map { t.count(for: $0.id) }.max() ?? 0
-                    NumberFace(top: t.title, number: "\(mine) · \(theirs)", unit: nil, kind: s.kind)
+                    let rival = s.others.map { (name: $0.name.split(separator: " ").first.map(String.init) ?? $0.name,
+                                                 count: t.count(for: $0.id)) }.max { $0.count < $1.count }
+                    let theirs = rival?.count ?? 0
+                    let note: String = mine == theirs ? String(localized: "Berabere")
+                        : (mine > theirs ? String(localized: "Sen öndesin") : String(localized: "\(rival?.name ?? "") önde"))
+                    NumberFace(top: t.title, number: "\(mine) · \(theirs)", unit: nil, kind: s.kind, note: note)
                 } else if let s = entry.snapshot {
                     NumberFace(top: String(localized: "Skor"), number: "0 · 0", unit: nil, kind: s.kind)
                 } else { OpenAppHint() }
@@ -385,7 +404,8 @@ struct DistanceWidget: Widget {
                                    number: km < 10 ? km.formatted(.number.precision(.fractionLength(1))) : "\(Int(km.rounded()))",
                                    unit: "km", kind: s.kind)
                     } else {
-                        NumberFace(top: String(localized: "Aranızda"), number: "–", unit: "km", kind: s.kind)
+                        NumberFace(top: String(localized: "Aranızda"), number: "–", unit: "km", kind: s.kind,
+                                   note: String(localized: "ikiniz de açınca görünür"))
                     }
                 } else { OpenAppHint() }
             }

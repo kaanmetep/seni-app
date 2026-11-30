@@ -215,7 +215,7 @@ public final class OnboardingModel {
                 inviteCode = existing.inviteCode
                 return finish()
             }
-            errorText = String(localized: "Bu hesapta henüz bir köşe yok. Hadi birlikte kuralım.")
+            errorText = String(localized: "Bu hesapla henüz kimseye bağlanmadın. Hadi birlikte kuralım.")
         } catch let error as CloudError {
             errorText = error.message
         } catch {

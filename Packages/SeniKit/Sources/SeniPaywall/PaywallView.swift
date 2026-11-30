@@ -67,8 +67,8 @@ public struct PaywallView: View {
 
     private var title: LocalizedStringKey {
         switch mode {
-        case .onboarding: "Köşeniz hazır."
-        case .locked: "Köşeniz sizi\nbekliyor."
+        case .onboarding: "Her şey hazır."
+        case .locked: "Kaldığınız yerden\ndevam edin."
         }
     }
 

@@ -38,6 +38,15 @@ extension View {
             .presentationBackground(Palette.background)
             .preferredColorScheme(.dark)
     }
+
+    /// Scrolling content fades out under the sheet's grabber.
+    func sheetTopFade() -> some View {
+        overlay(alignment: .top) {
+            LinearGradient(colors: [Palette.background, Palette.background.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 22)
+                .allowsHitTesting(false)
+        }
+    }
 }
 
 /// "Durumun": every state as a tile with its drawing; the current one is lit. One tap sets it.
@@ -66,6 +75,7 @@ struct StatusPicker: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 30)
         }
+        .sheetTopFade()
         .seniSheet([.large])
         .sensoryFeedback(.selection, trigger: picked)
     }
@@ -153,6 +163,7 @@ struct DatePickSheet: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 170)
                     .clipped()
+                    .padding(.top, 10)
                     .environment(\.locale, Locale(identifier: "tr_TR"))
             }
             .tile(padding: 18, glow: 0.5, glowAt: .topLeading)
@@ -182,7 +193,7 @@ struct DatePickSheet: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
-        .seniSheet([.height(onClear == nil ? 520 : 566)])
+        .seniSheet([.height(onClear == nil ? 500 : 546)])
     }
 }
 #endif

@@ -26,12 +26,12 @@ public enum CloudError: Error, Equatable, Sendable {
         case .offline: "İnternete bağlanamadık. Bağlantını kontrol edip tekrar dene."
         case .server(let code):
             switch code {
-            case "invite_not_found": "Bu anahtarla bir köşe bulamadık. Harfleri kontrol eder misin?"
-            case "corner_full": "Bu köşe dolu."
-            case "already_in_corner": "Zaten bir köşedesin. Yenisine katılmak için önce ayarlardan mevcut köşeden çık."
+            case "invite_not_found": "Bu anahtarı bulamadık. Harfleri kontrol eder misin?"
+            case "corner_full": "Burada yer kalmamış."
+            case "already_in_corner": "Zaten birine bağlısın. Yenisine katılmak için önce Ayarlar'dan mevcut bağlantından çık."
             case "name_required": "Adını yazmayı unuttun."
             case "too_fast": "Biraz yavaş, kalbi yoracaksın."
-            case "not_member": "Bu köşede değilsin."
+            case "not_member": "Buraya katılmamışsın."
             default: "Bir şeyler ters gitti. Birazdan tekrar dene."
             }
         }

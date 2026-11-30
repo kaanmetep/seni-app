@@ -70,8 +70,13 @@ scripts/                         generate.sh, run-sim.sh, run-device.sh, test.sh
 - Dependencies only go downwards: feature targets → SeniDesign → SeniCore. Features never import each other.
 - New feature = new target in `Packages/SeniKit/Package.swift` (e.g. `SeniHome`, `SeniPaywall`), routed from `RootView`.
 - Colors only from `Palette`, fonts only from `Typography`, motion only from `Motion`.
-- Design language: aged black, warm off-white serif headlines, hairlines instead of boxes, pink only as neon light.
-  No emoji icons, no bordered cards, no colored words in headlines, nothing that bounces. The user rejects "AI slop" hard.
+- Design language: aged black, warm off-white serif headlines, pink only as neon light.
+  Everything after the paywall (home, settings, sheets, save/invite/join) is built from **tiles**: soft rounded
+  surfaces lit from above (`Tile.swift`: `TileSurface`, `.tile()`, `TileCaption`, `TileChip`). Kaan asked for this
+  explicitly (compact bento home, "kutu kutu"); it overrides the old "hairlines instead of boxes" rule there.
+  Onboarding before the paywall keeps hairlines. No emoji icons, no colored words in headlines, nothing that bounces.
+  The user rejects "AI slop" hard.
+- Never say "köşe" in anything user-facing (UI, share text, push, store copy). Code names (`corner`, `CornerModel`) stay.
 - UI strings are Turkish source strings (`developmentLanguage: tr`); Xcode extracts them into a String Catalog.
 - After adding/removing files: `scripts/generate.sh`.
 

@@ -2,6 +2,9 @@ import SeniCloud
 import SeniCore
 import SeniDesign
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// "Davet kodum var": the invited person's short way in. No paywall here: the corner's
 /// subscription covers them.
@@ -47,28 +50,36 @@ struct JoinFlow: View {
             Title("Anahtarını\nyaz.", size: 46)
                 .padding(.top, 14)
                 .rise(1)
-            Text("Sana gönderilen 8 harflik anahtar. Linkten geldiysen zaten yazılı.")
+            Text("Sana gönderilen 8 karakterlik anahtar. Linkten geldiysen zaten yazılı.")
                 .font(Typography.body)
                 .foregroundStyle(Palette.mute)
                 .padding(.top, 10)
                 .rise(2)
-            VStack(alignment: .leading, spacing: 9) {
-                Text("Anahtar").captionStyle()
-                TextField(text: Binding(get: { InviteCode.display(code) }, set: { code = Self.clean($0) })) {
-                    Text(verbatim: "ABCD EFGH").foregroundStyle(Palette.faint)
+            KeyCells(code: code, isFocused: focus == .code)
+                .background {
+                    // the real field, invisible: the cells draw what it holds
+                    TextField("", text: Binding(get: { code }, set: { code = Self.clean($0) }))
+                        .focused($focus, equals: .code)
+                        .keyInput()
+                        .submitLabel(.go)
+                        .onSubmit { Task { await check() } }
+                        .opacity(0.02)
+                        .accessibilityLabel(Text("Anahtar"))
                 }
-                .font(Typography.serif(38))
-                .tracking(2.4)
-                .foregroundStyle(Palette.ink)
-                .focused($focus, equals: .code)
-                .keyInput()
-                .submitLabel(.go)
-                .onSubmit { Task { await check() } }
-                .padding(.bottom, 10)
-                .overlay(alignment: .bottom) { Hairline() }
+                .contentShape(Rectangle())
+                .onTapGesture { focus = .code }
+                .padding(.top, 36)
+                .rise(3)
+            HStack(spacing: 14) {
+                TextAction("Yapıştır") {
+                    #if canImport(UIKit)
+                    if let text = UIPasteboard.general.string { code = Self.clean(text) }
+                    #endif
+                }
+                if isChecking { ProgressView().tint(Palette.mute).scaleEffect(0.8) }
             }
-            .padding(.top, 40)
-            .rise(3)
+            .padding(.top, 16)
+            .rise(4)
             errorLine
             Spacer()
             HStack {
@@ -116,17 +127,27 @@ struct JoinFlow: View {
             Title(verbatim: Self.waitingTitle(peek), size: 44)
                 .padding(.top, 4)
                 .rise(1)
-            SerifField(label: "Senin adın", placeholder: "Adın", text: $name, isFocused: focus == .name)
-                .focused($focus, equals: .name)
-                .submitLabel(.done)
-                .onSubmit { focus = nil }
-                .padding(.top, 30)
-                .rise(2)
+            VStack(alignment: .leading, spacing: 8) {
+                TileCaption("Senin adın")
+                TextField(text: $name) { Text("Adın").foregroundStyle(Palette.faint) }
+                    .font(Typography.serif(28))
+                    .foregroundStyle(Palette.ink)
+                    .tint(Palette.ink)
+                    .focused($focus, equals: .name)
+                    .submitLabel(.done)
+                    .onSubmit { focus = nil }
+                    .onChange(of: name) { _, new in if new.count > 40 { name = String(new.prefix(40)) } }
+            }
+            .tile(padding: 18, glow: 0.6, glowAt: .topTrailing, radius: 22)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, -8)
+            .padding(.top, 26)
+            .rise(2)
             errorLine
             Spacer()
             Group {
                 if isSignedIn {
-                    PillButton(.filled, action: { Task { await join() } }) { Text("Köşeye katıl") }
+                    PillButton(.filled, action: { Task { await join() } }) { Text("Katıl") }
                 } else {
                     AppleSignInButton { result in
                         switch result {
@@ -221,6 +242,49 @@ struct JoinFlow: View {
         // links look like https://getseni.app/j/ABCDEFGH or seni://j/ABCDEFGH
         if let range = s.range(of: "/J/") { s = String(s[range.upperBound...]) }
         return String(s.filter { allowed.contains($0) }.prefix(8))
+    }
+}
+
+/// The key as eight soft cells in two groups of four; the next empty cell glows while typing.
+private struct KeyCells: View {
+    let code: String
+    let isFocused: Bool
+    @Environment(\.neonTint) private var tint
+
+    var body: some View {
+        let chars = Array(code)
+        HStack(spacing: 12) {
+            ForEach(0..<2, id: \.self) { group in
+                HStack(spacing: 6) {
+                    ForEach(0..<4, id: \.self) { j in
+                        let i = group * 4 + j
+                        cell(i < chars.count ? String(chars[i]) : nil, isNext: isFocused && i == chars.count)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .animation(Motion.ease(0.3), value: code)
+    }
+
+    private func cell(_ char: String?, isNext: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return ZStack {
+            shape.fill(LinearGradient(colors: [Palette.tileTop, Palette.tileBottom], startPoint: .top, endPoint: .bottom))
+            shape.strokeBorder(isNext ? tint.glow.color.opacity(0.7) : Palette.tileEdgeLit, lineWidth: 1)
+            if let char {
+                Text(verbatim: char)
+                    .font(Typography.serif(25))
+                    .foregroundStyle(Palette.ink)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            } else if isNext {
+                Capsule().fill(tint.mark.color).frame(width: 2, height: 22)
+                    .shadow(color: tint.glow.color, radius: 4)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 56)
+        .shadow(color: isNext ? tint.glow.color.opacity(0.3) : .clear, radius: 10)
     }
 }
 

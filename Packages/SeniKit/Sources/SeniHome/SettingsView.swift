@@ -157,6 +157,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 20)
         }
+        .sheetTopFade()
         .seniSheet([.large])
         .sensoryFeedback(.success, trigger: restored)
         .manageSubscriptionsSheet(isPresented: $managingSubscription)
@@ -621,6 +622,7 @@ struct TrackerEditor: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 110)
             }
+            .sheetTopFade()
             Button {
                 // keep catalog order, then custom ones
                 let ids = Set(selected.map(\.id))

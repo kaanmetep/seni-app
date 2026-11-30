@@ -13,7 +13,7 @@ struct SignInSheet: View {
             Text("Tekrar\nhoş geldin.")
                 .displayStyle(40)
                 .padding(.top, 34)
-            Text("Köşen hesabında duruyor. Apple ile giriş yap, kaldığın yerden devam et.")
+            Text("Her şey hesabında duruyor. Apple ile giriş yap, kaldığın yerden devam et.")
                 .font(Typography.body)
                 .foregroundStyle(Palette.mute)
                 .lineSpacing(3)

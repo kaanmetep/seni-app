@@ -46,7 +46,7 @@
           },
           "localizations" : [
             {
-              "description" : "Köşeniz, bütün bir yıl. İlk 3 gün ücretsiz.",
+              "description" : "Bütün bir yıl, birlikte. İlk 3 gün ücretsiz.",
               "displayName" : "Yıllık",
               "locale" : "tr"
             }
@@ -78,7 +78,7 @@
           },
           "localizations" : [
             {
-              "description" : "Köşeniz, her ay. İlk 3 gün ücretsiz.",
+              "description" : "Her ay, birlikte. İlk 3 gün ücretsiz.",
               "displayName" : "Aylık",
               "locale" : "tr"
             }

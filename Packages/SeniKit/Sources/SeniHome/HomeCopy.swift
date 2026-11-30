@@ -8,9 +8,17 @@ import SeniDesign
 enum HomeCopy {
     static func title(_ s: CornerSnapshot) -> String {
         if s.kind == .crew { return s.name?.isEmpty == false ? s.name! : String(localized: "Grubumuz") }
-        let me = s.myself?.name ?? ""
-        guard let other = s.partner?.name else { return me }
-        return "\(me) & \(other)"
+        let me = first(s.myself?.name ?? "")
+        if let other = s.partner?.name { return "\(me) & \(first(other))" }
+        if let waiting = DraftStore().load()?.otherName.trimmingCharacters(in: .whitespacesAndNewlines), !waiting.isEmpty {
+            return "\(me) & \(first(waiting))"
+        }
+        return me
+    }
+
+    /// "Muhammed Emirhan" → "Muhammed" (the header stays one calm line).
+    static func first(_ name: String) -> String {
+        name.split(separator: " ").first.map(String.init) ?? name
     }
 
     /// The caption on the days tile.
@@ -25,6 +33,7 @@ enum HomeCopy {
     /// Under the big day count: "14 Ekim 2025'ten beri", or "3 yıl 85 gün" once it's past a year.
     static func daysDetail(_ s: CornerSnapshot) -> String {
         let n = s.daysTogether
+        if n == 0 { return String(localized: "bugün başladı") }
         if n >= 365 {
             let years = n / 365, days = n % 365
             return days == 0 ? String(localized: "tam \(years) yıl") : String(localized: "\(years) yıl \(days) gün")
@@ -73,7 +82,7 @@ enum HomeCopy {
 
     /// "12 dk'dır yolda · otomatik · pil %42 · 348 km"
     static func statusMeta(_ m: CornerSnapshot.Member, now: Date) -> String {
-        guard let s = m.status else { return String(localized: "Henüz bir durum yok") }
+        guard let s = m.status else { return String(localized: "Durumunu paylaşınca burada görünür.") }
         var parts = [String(localized: "\(duration(since: s.since, now: now))")]
         if let alarm = s.nextAlarm, alarm > now, s.state == "sleeping" {
             let mins = Int(alarm.timeIntervalSince(now) / 60)

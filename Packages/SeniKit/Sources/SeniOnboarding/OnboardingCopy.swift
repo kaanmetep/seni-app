@@ -21,9 +21,9 @@ struct OnboardingCopy {
 
     var heroTitle: LocalizedStringKey {
         switch kind {
-        case .love: "İkinize ait\nbir köşe."
-        case .bff: "İkinize ait\nbir köşe."
-        case .crew: "Hepinize ait\nbir köşe."
+        case .love: "Sadece\nikinize ait."
+        case .bff: "Sadece\nikinize ait."
+        case .crew: "Sadece\nsize ait."
         }
     }
 
@@ -163,7 +163,7 @@ struct OnboardingCopy {
     }
 
     func shareMessage(_ code: String) -> String {
-        String(localized: "seni'de bize bir köşe açtım. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu kodu yaz: \(InviteCode.display(code))")
+        String(localized: "seni'de seni bekliyorum. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu anahtarı yaz: \(InviteCode.display(code))")
     }
 
     func inviteURL(_ code: String) -> URL {

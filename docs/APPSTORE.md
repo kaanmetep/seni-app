@@ -25,7 +25,7 @@
 **Promotional text:** Evde mi, yolda mı, uyuyor mu? Sevgilin, en yakın arkadaşın ya da grubun; hep ana ekranında.
 
 **Description:**
-seni, sevdiğin insanlarla ana ekranında küçük bir köşe.
+seni, sevdiğin insanlar hep ana ekranında olsun diye var.
 
 Ne yaptığını gör
 Evde mi, yolda mı, uyuyor mu? Widget'ın kendiliğinden güncellenir. Eve vardığında haberin olur.
@@ -40,7 +40,7 @@ Sevgilinle, en yakın arkadaşınla ya da en fazla 6 kişilik grubunla.
 
 Gizliliğin önce gelir: tam konumun asla paylaşılmaz. Sadece “Evde / Dışarıda” ve km.
 
-Abonelik: 3 gün ücretsiz, sonra aylık ya da yıllık. Tek abonelik bütün köşeyi kapsar. İstediğin an App Store ayarlarından iptal edebilirsin.
+Abonelik: 3 gün ücretsiz, sonra aylık ya da yıllık. Tek abonelik herkesi kapsar: sevgilini, arkadaşını ya da bütün grubu. İstediğin an App Store ayarlarından iptal edebilirsin.
 
 **Keywords (100):** widget,sevgili,çift,uzak mesafe,özledim,arkadaş,konum,durum,gün sayacı,ana ekran,ilişki,bff
 **Category:** Lifestyle (secondary: Social Networking)

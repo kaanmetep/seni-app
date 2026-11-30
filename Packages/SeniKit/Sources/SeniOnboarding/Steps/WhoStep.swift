@@ -68,6 +68,13 @@ struct WhoStep: View {
         } action: {
             GoButton(action: model.goNext)
         }
+        .background {
+            // a cinematic vignette on the backdrop (never over the controls): the corners fall off
+            RadialGradient(colors: [.clear, .black.opacity(0.42)], center: UnitPoint(x: 0.5, y: 0.45),
+                           startRadius: 220, endRadius: 560)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
         .onAppear { model.openingPlayed = true }
         .sheet(isPresented: $isSignInPending) {
             SignInSheet(model: model)
@@ -96,6 +103,18 @@ struct WhoStep: View {
             markLayer(touch: true)
         }
         .aspectRatio(ThreadFigure.aspect, contentMode: .fit)
+        .background(alignment: .top) {
+            // the mark's light falling on the floor in front of it
+            GeometryReader { geo in
+                Ellipse()
+                    .fill(tint.bloom.color)
+                    .frame(width: geo.size.width * 0.62, height: 46)
+                    .blur(radius: 30)
+                    .opacity(0.2)
+                    .position(x: geo.size.width * 0.42, y: geo.size.height * 0.985 - 6)
+            }
+            .allowsHitTesting(false)
+        }
         .background(alignment: .top) {
             // the thread is a horizon: the mark shows faintly in a dark glass floor beneath it
             GeometryReader { geo in
@@ -143,6 +162,21 @@ struct WhoStep: View {
                 .displayStyle(46)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                .overlay {
+                    if isChosen {
+                        // a glint of light crosses the word once when it's chosen
+                        Glint(trigger: switchCount, delay: switchCount == 0 && isOpening ? wordsAt + 0.9 : 0.25)
+                            .mask {
+                                Text(OnboardingCopy.whoWord(kind))
+                                    .displayStyle(46)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                            }
+                            .allowsHitTesting(false)
+                    }
+                }
+                // the neon's warmth on its word
+                .shadow(color: isChosen ? tint.glow.color.opacity(0.22) : .clear, radius: 16, y: 6)
                 // depth of field: the chosen word is in focus, the others sit further back
                 .opacity(isChosen ? 1 : 0.24)
                 .blur(radius: isChosen ? 0 : 1.4)
@@ -222,5 +256,30 @@ private struct LightBurst: View {
             }
             .offset(x: -40, y: -14)
             .allowsHitTesting(false)
+    }
+}
+
+/// One soft band of light sweeping across, once per trigger.
+private struct Glint: View {
+    let trigger: Int
+    let delay: Double
+    @State private var phase: CGFloat = -0.4
+    @Environment(\.neonTint) private var tint
+
+    var body: some View {
+        GeometryReader { geo in
+            // the neon's own color: a sheen of the light, not a white flash
+            LinearGradient(colors: [.clear, tint.mark.color.opacity(0.95), .clear],
+                           startPoint: .leading, endPoint: .trailing)
+                .frame(width: max(geo.size.width * 0.28, 60))
+                .rotationEffect(.degrees(14))
+                .offset(x: geo.size.width * phase)
+                .frame(maxHeight: .infinity)
+        }
+        .task(id: trigger) {
+            phase = -0.4
+            try? await Task.sleep(for: .seconds(delay))
+            withAnimation(.timingCurve(0.45, 0, 0.25, 1, duration: 1.15)) { phase = 1.15 }
+        }
     }
 }

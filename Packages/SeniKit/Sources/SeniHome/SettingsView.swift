@@ -166,13 +166,7 @@ struct SettingsView: View {
 
     // MARK: Copy
 
-    private var sinceTitle: LocalizedStringKey {
-        switch snap?.kind {
-        case .bff: "Ne zamandan beri arkadaşsınız"
-        case .crew: "Ne zamandan beri tanışıyorsunuz"
-        default: "Ne zamandan beri birliktesiniz"
-        }
-    }
+    private var sinceTitle: LocalizedStringKey { "Ne zamandan beri" }
 
     private var leaveTitle: LocalizedStringKey { snap?.kind == .crew ? "Gruptan çık" : "Köşeden çık" }
 

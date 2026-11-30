@@ -124,7 +124,10 @@ public final class Subscriptions {
 
     // MARK: Display helpers
 
-    public func price(_ plan: Plan) -> String? { products[plan]?.displayPrice }
+    /// The real localized price, or the list price while products are still loading.
+    public func price(_ plan: Plan) -> String? {
+        products[plan]?.displayPrice ?? (plan == .yearly ? "$29.99" : "$4.99")
+    }
 
     /// Yearly price per month, e.g. "₺104,99/ay" style: shown under the yearly plan.
     public func yearlyPerMonth() -> String? {

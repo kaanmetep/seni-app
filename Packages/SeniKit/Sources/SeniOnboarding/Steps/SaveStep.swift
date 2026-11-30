@@ -95,7 +95,7 @@ private struct SummaryTile: View {
     private var names: String {
         let me = draft.myName.trimmed
         let other = draft.otherName.trimmed
-        if draft.kind == .crew { return other.isEmpty ? me : "\(me) & \(other)" }
+        if draft.kind == .crew { return other.isEmpty ? String(localized: "Grubun") : other }
         return other.isEmpty ? me : "\(me) & \(other)"
     }
 

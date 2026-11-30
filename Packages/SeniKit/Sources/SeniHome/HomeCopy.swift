@@ -139,7 +139,12 @@ enum HomeCopy {
     }
 
     static func shareMessage(_ s: CornerSnapshot) -> String {
-        String(localized: "seni'de seni bekliyorum. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu anahtarı yaz: \(InviteCode.display(s.inviteCode))")
+        let key = InviteCode.display(s.inviteCode)
+        if s.kind == .crew {
+            let group = s.name?.isEmpty == false ? s.name! : String(localized: "Grubumuz")
+            return String(localized: "seni'de \(group) seni bekliyor. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu anahtarı yaz: \(key)")
+        }
+        return String(localized: "seni'de seni bekliyorum. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu anahtarı yaz: \(key)")
     }
 
     static func inviteURL(_ s: CornerSnapshot) -> URL { URL(string: "https://getseni.app/j/\(s.inviteCode)")! }

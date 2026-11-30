@@ -218,6 +218,14 @@ struct NotificationPrimer: View {
         }
     }
 
+    private var detail: String {
+        switch snapshot?.kind ?? .love {
+        case .love: String(localized: "Özledim, kalp atışı ve eve varınca. Başka hiçbir şey gelmez.")
+        case .bff: String(localized: "Dürtünce, kalp atışı ve eve varınca. Başka hiçbir şey gelmez.")
+        case .crew: String(localized: "Biri herkesi çağırınca ve eve varınca. Başka hiçbir şey gelmez.")
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ThreadMark(snapshot?.kind.figure ?? .heart, delay: 0.25, duration: 1.4, width: 3)
@@ -228,7 +236,7 @@ struct NotificationPrimer: View {
                 .displayStyle(30)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
-            Text("Özledim, kalp atışı ve eve varınca. Başka hiçbir şey gelmez.")
+            Text(verbatim: detail)
                 .font(.system(size: 14))
                 .foregroundStyle(Palette.mute)
                 .fixedSize(horizontal: false, vertical: true)

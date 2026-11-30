@@ -285,11 +285,20 @@ struct MeTile: View {
                         .padding(.trailing, -6)
                 }
                 Spacer(minLength: 4)
-                StatusLook.icon(member?.status?.state).view
-                    .frame(height: 40, alignment: .leading)
-                    .opacity(member?.status == nil ? 0.4 : 1)
-                    .id(member?.status?.state)
-                    .transition(.blurReplace)
+                Group {
+                    if member?.status == nil {
+                        Image(systemName: "plus")
+                            .font(.system(size: 15, weight: .regular))
+                            .foregroundStyle(Palette.ink)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Palette.chip))
+                    } else {
+                        StatusLook.icon(member?.status?.state).view
+                    }
+                }
+                .frame(height: 40, alignment: .leading)
+                .id(member?.status?.state)
+                .transition(.blurReplace)
                 Text(verbatim: member?.status == nil ? String(localized: "Durum seç") : HomeCopy.statusTitle(member))
                     .font(Typography.serif(23))
                     .tracking(-0.4)

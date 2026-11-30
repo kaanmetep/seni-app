@@ -125,7 +125,7 @@ struct OnboardingCopy {
         switch kind {
         case .love: "Onun adı"
         case .bff: "Arkadaşının adı"
-        case .crew: "Örn. Kızlar"
+        case .crew: "Kızlar"
         }
     }
 
@@ -138,7 +138,11 @@ struct OnboardingCopy {
     }
 
     var sinceResult: LocalizedStringKey {
-        kind == .bff ? "gündür\narkadaşsınız." : "gündür\nbirliktesiniz."
+        switch kind {
+        case .bff: "gündür\narkadaşsınız."
+        case .crew: "gündür\nbir aradasınız."
+        case .love: "gündür\nbirliktesiniz."
+        }
     }
 
     /// Shown on the partner's tile before they join.
@@ -163,7 +167,12 @@ struct OnboardingCopy {
     }
 
     func shareMessage(_ code: String) -> String {
-        String(localized: "seni'de seni bekliyorum. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu anahtarı yaz: \(InviteCode.display(code))")
+        let key = InviteCode.display(code)
+        if kind == .crew {
+            let group = other.isEmpty ? String(localized: "Grubumuz") : other
+            return String(localized: "seni'de \(group) seni bekliyor. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu anahtarı yaz: \(key)")
+        }
+        return String(localized: "seni'de seni bekliyorum. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu anahtarı yaz: \(key)")
     }
 
     func inviteURL(_ code: String) -> URL {

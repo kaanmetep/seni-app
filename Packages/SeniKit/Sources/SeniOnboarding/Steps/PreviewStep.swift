@@ -5,18 +5,19 @@ import SwiftUI
 /// The preview, without a headline: their own home screen, as it will look tomorrow morning.
 /// A big iPhone rises from the bottom, its home screen wearing their widgets with believable
 /// numbers: both of them side by side (the other one asleep, "alarmına 7 dk var"), then
-/// two drawn day counters. It opens locked (date, big clock, their lock-screen widget, two
-/// notifications) and unlocks by itself; tapping the phone locks/unlocks it. Your own tile
-/// changes place on its own every few seconds.
+/// two drawn day counters. Above the phone, two drawn choices switch it between the home
+/// screen (app icons among the widgets, so it reads as one) and the lock screen (padlock,
+/// date, big clock, their lock-screen widget, two notifications, flashlight and camera).
+/// Your own tile changes place on its own every few seconds.
 /// Bottom-left: an offer to switch the home-screen icon to the chosen kind's mark
 /// (only shown when it differs from the current icon; iOS confirms the switch itself).
 struct PreviewStep: View {
     let model: OnboardingModel
     @State private var iconDone = false
     @State private var place: Place = .home
-    /// The phone opens locked (big clock, lock-screen widget, notifications), then unlocks
-    /// to the home screen. Tapping the phone switches between the two.
-    @State private var isUnlocked = false
+    /// Home screen or lock screen, chosen above the phone.
+    @State private var isUnlocked = true
+    @Namespace private var underline
 
     enum Place: CaseIterable {
         case home, out, onTheWay
@@ -46,8 +47,11 @@ struct PreviewStep: View {
     var body: some View {
         StepScaffold(model: model, showsWordmark: true) {
             VStack(alignment: .leading, spacing: 0) {
+                chooser
+                    .padding(.top, 8)
+                    .rise(1)
                 phone
-                    .padding(.top, 18)
+                    .padding(.top, 14)
                     .rise(2, base: 0.1, .phone)
             }
         } aside: {
@@ -56,16 +60,55 @@ struct PreviewStep: View {
             GoButton("Hadi kuralım", action: model.goNext)
         }
         .task {
-            // locked first: long enough to read the clock and the two notifications
-            try? await Task.sleep(for: .seconds(4.2))
-            withAnimation(Motion.ease(1.0)) { isUnlocked = true }
-            // then your tile lives on its own: every few seconds you're somewhere else
+            // your tile lives on its own: every few seconds you're somewhere else
             try? await Task.sleep(for: .seconds(2.6))
             while !Task.isCancelled {
                 if isUnlocked { withAnimation(Motion.ease(0.9)) { place = place.next } }
                 try? await Task.sleep(for: .seconds(2.6))
             }
         }
+    }
+
+    // MARK: Ana ekran / Kilit ekranı
+
+    private var chooser: some View {
+        HStack(alignment: .bottom, spacing: 40) {
+            option(isHome: true)
+            option(isHome: false)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func option(isHome: Bool) -> some View {
+        let isOn = isUnlocked == isHome
+        return Button {
+            guard !isOn else { return }
+            withAnimation(Motion.ease(0.9)) { isUnlocked = isHome }
+        } label: {
+            VStack(spacing: 8) {
+                Group {
+                    if isHome { HomeScreenDrawing() } else { LockScreenDrawing() }
+                }
+                .frame(width: 74, height: 44)
+                Text(isHome ? "Ana ekran" : "Kilit ekranı")
+                    .font(Typography.serif(18))
+                    .tracking(-0.2)
+                    .foregroundStyle(Palette.ink)
+                    .padding(.bottom, 8)
+                    .overlay(alignment: .bottom) {
+                        if isOn {
+                            NeonUnderline()
+                                .padding(.bottom, 1)
+                                .matchedGeometryEffect(id: "screen", in: underline)
+                        }
+                    }
+            }
+            .opacity(isOn ? 1 : 0.35)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .sensoryFeedback(.selection, trigger: isOn) { _, now in now }
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     // MARK: The phone
@@ -89,9 +132,6 @@ struct PreviewStep: View {
                         .padding(.horizontal, -room)
                 }
                 .padding(.top, -room)
-                .contentShape(Rectangle())
-                .onTapGesture { withAnimation(Motion.ease(0.9)) { isUnlocked.toggle() } }
-                .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: isUnlocked)
         }
     }
 
@@ -117,21 +157,43 @@ struct PreviewStep: View {
                 .frame(width: 338)
                 .animation(Motion.ease(0.6), value: place)
                 .sensoryFeedback(.selection, trigger: place)
+            appRow
+                .padding(.top, 20)
             HStack(spacing: 22) {
                 ArtWidget(tracker: sinceTracker, number: "\(model.daysTogether)", unit: String(localized: "gün"))
                 ArtWidget(tracker: untilTracker, number: "12", unit: String(localized: "gün kaldı"))
             }
             .frame(width: 338)
-            .padding(.top, 22)
+            .padding(.top, 18)
             Spacer(minLength: 0)
         }
         .padding(.top, 66)
+    }
+
+    /// A row of apps in iOS's dark icon style, with their names: the quickest way to read
+    /// "this is my home screen". Their own app sits among them.
+    private var appRow: some View {
+        HStack(spacing: 0) {
+            AppTile(symbol: "message.fill", color: Color(hex: 0x5BD06A), name: String(localized: "Mesajlar"))
+            AppTile(symbol: "camera.fill", color: Color(hex: 0xB9B4B0), name: String(localized: "Kamera"))
+            AppTile(symbol: "photo.fill", color: Color(hex: 0xF2B45A), name: String(localized: "Fotoğraflar"))
+            VStack(spacing: 6) {
+                AppIconThumb(kind, size: 62)
+                Text(verbatim: "Seni").appName()
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .frame(width: 350)
     }
 
     /// iOS's lock screen: the date, the big clock, their lock-screen widget under it, and
     /// the two notifications low on the screen.
     private var lockScreen: some View {
         VStack(spacing: 0) {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Palette.ink.opacity(0.85))
+                .padding(.bottom, 8)
             Text(Date.now, format: .dateTime.day().month(.wide).weekday(.wide))
                 .font(.system(size: 21, weight: .semibold))
                 .foregroundStyle(Palette.ink.opacity(0.78))
@@ -144,7 +206,6 @@ struct PreviewStep: View {
                 .padding(.top, -12)
             lockWidget
                 .padding(.top, 2)
-            Spacer(minLength: 0)
             VStack(spacing: 8) {
                 ForEach(Array(notes.enumerated()), id: \.offset) { index, note in
                     NoteCard(name: note.0, text: note.1, time: note.2, figure: kind.figure)
@@ -154,9 +215,22 @@ struct PreviewStep: View {
                         .rise(8 + index * 3, base: 0.4)
                 }
             }
-            .padding(.bottom, 270)
+            .padding(.top, 150)
+            Spacer(minLength: 0)
+            HStack {
+                LockButton(symbol: "flashlight.off.fill")
+                Spacer()
+                LockButton(symbol: "camera.fill")
+            }
+            .padding(.horizontal, 46)
+            .padding(.top, 26)
+            Capsule()
+                .fill(Palette.ink.opacity(0.85))
+                .frame(width: 140, height: 5)
+                .padding(.top, 20)
+                .padding(.bottom, 9)
         }
-        .padding(.top, 62)
+        .padding(.top, 52)
         .frame(maxWidth: .infinity)
     }
 
@@ -304,5 +378,103 @@ private struct ArtWidget: View {
         .clipShape(shape)
         .overlay(shape.strokeBorder(Palette.ink.opacity(0.08)))
         .background(shape.fill(.black.opacity(0.01)).shadow(color: .black.opacity(0.45), radius: 18, y: 12))
+    }
+}
+
+/// One app on the home screen, in iOS's dark icon style: a black squircle, a colored glyph.
+private struct AppTile: View {
+    let symbol: String
+    let color: Color
+    let name: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 62 * 0.225, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: 0x252122), Color(hex: 0x141213)], startPoint: .top, endPoint: .bottom))
+                .overlay(RoundedRectangle(cornerRadius: 62 * 0.225, style: .continuous).strokeBorder(Palette.ink.opacity(0.08)))
+                .overlay(Image(systemName: symbol).font(.system(size: 27, weight: .medium)).foregroundStyle(color))
+                .frame(width: 62, height: 62)
+            Text(verbatim: name).appName()
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Flashlight / camera at the bottom of the lock screen.
+private struct LockButton: View {
+    let symbol: String
+    var body: some View {
+        Circle()
+            .fill(Palette.ink.opacity(0.12))
+            .frame(width: 50, height: 50)
+            .overlay(Image(systemName: symbol).font(.system(size: 19)).foregroundStyle(Palette.ink.opacity(0.9)))
+    }
+}
+
+private extension Text {
+    func appName() -> some View {
+        font(.system(size: 12)).foregroundStyle(Palette.ink.opacity(0.85)).lineLimit(1)
+    }
+}
+
+/// The "Ana ekran" choice: a phone standing on the line, its widget lit, icons as small squares.
+private struct HomeScreenDrawing: View {
+    @Environment(\.neonTint) private var tint
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            let line = StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
+            var ground = Path()
+            ground.move(to: CGPoint(x: 0, y: h - 1)); ground.addLine(to: CGPoint(x: w, y: h - 1))
+            ctx.stroke(ground, with: .color(Palette.ink), style: line)
+            let body = CGRect(x: w * 0.34, y: 1, width: w * 0.32, height: h - 2)
+            ctx.stroke(Path(roundedRect: body, cornerRadius: 5), with: .color(Palette.ink), style: line)
+            let gap = body.width * 0.1
+            let left = body.minX + body.width * 0.15
+            let cell = (body.width * 0.7 - gap) / 2
+            let widget = CGRect(x: left, y: body.minY + 7, width: cell * 2 + gap, height: cell)
+            var glow = ctx
+            glow.addFilter(.shadow(color: tint.glow.color.opacity(0.9), radius: 4))
+            glow.fill(Path(roundedRect: widget, cornerRadius: 1.6), with: .color(tint.mark.color))
+            for row in 0..<2 {
+                for col in 0..<2 {
+                    let r = CGRect(x: left + CGFloat(col) * (cell + gap), y: widget.maxY + gap + CGFloat(row) * (cell + gap),
+                                   width: cell, height: cell)
+                    ctx.stroke(Path(roundedRect: r, cornerRadius: 1.4), with: .color(Palette.ink.opacity(0.85)), lineWidth: 1.1)
+                }
+            }
+        }
+    }
+}
+
+/// The "Kilit ekranı" choice: a padlock on the line, its keyhole lit.
+private struct LockScreenDrawing: View {
+    @Environment(\.neonTint) private var tint
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            let line = StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
+            var ground = Path()
+            ground.move(to: CGPoint(x: 0, y: h - 1)); ground.addLine(to: CGPoint(x: w, y: h - 1))
+            ctx.stroke(ground, with: .color(Palette.ink), style: line)
+            let lockBody = CGRect(x: w * 0.33, y: h * 0.44, width: w * 0.34, height: h * 0.56 - 1)
+            ctx.stroke(Path(roundedRect: lockBody, cornerRadius: 4), with: .color(Palette.ink), style: line)
+            let sx = lockBody.width * 0.2
+            let radius = lockBody.width / 2 - sx
+            var shackle = Path()
+            shackle.move(to: CGPoint(x: lockBody.minX + sx, y: lockBody.minY))
+            shackle.addLine(to: CGPoint(x: lockBody.minX + sx, y: h * 0.06 + radius))
+            shackle.addArc(center: CGPoint(x: lockBody.midX, y: h * 0.06 + radius), radius: radius,
+                           startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+            shackle.addLine(to: CGPoint(x: lockBody.maxX - sx, y: lockBody.minY))
+            ctx.stroke(shackle, with: .color(Palette.ink), style: line)
+            var glow = ctx
+            glow.addFilter(.shadow(color: tint.glow.color.opacity(0.9), radius: 4))
+            let hole = CGRect(x: lockBody.midX - 2.4, y: lockBody.midY - 4, width: 4.8, height: 4.8)
+            glow.fill(Path(ellipseIn: hole), with: .color(tint.mark.color))
+            var stem = Path()
+            stem.move(to: CGPoint(x: lockBody.midX, y: hole.maxY)); stem.addLine(to: CGPoint(x: lockBody.midX, y: hole.maxY + 5))
+            glow.stroke(stem, with: .color(tint.mark.color), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }
     }
 }

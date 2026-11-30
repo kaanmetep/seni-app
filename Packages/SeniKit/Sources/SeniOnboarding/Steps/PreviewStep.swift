@@ -58,7 +58,7 @@ struct PreviewStep: View {
         } aside: {
             iconOffer
         } action: {
-            GoButton("Köşemi kaydet", action: model.goNext)
+            GoButton("Hadi kuralım", action: model.goNext)
         }
     }
 
@@ -96,8 +96,9 @@ struct PreviewStep: View {
         }
     }
 
-    /// The home screen, in real iPhone points (393 wide): the pair widget, then a small widget
-    /// for each tracker they chose, with iOS's labels underneath.
+    /// The home screen, in real iPhone points (393 wide): the pair widget, the two day
+    /// counters drawn like the tracker shelf, and lower down two notifications, as if it were
+    /// their phone a moment from now.
     private var homeScreen: some View {
         VStack(spacing: 0) {
             PairWidget(left: myTile, right: otherTile, height: 150)
@@ -112,25 +113,52 @@ struct PreviewStep: View {
                 .animation(Motion.ease(0.6), value: place)
                 .sensoryFeedback(.selection, trigger: place)
                 .rise(5, base: 0.2)
-            WidgetLabel().padding(.top, 7)
-            let rows = smallWidgets.chunked(2)
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                HStack(spacing: 22) {
-                    ForEach(row) { widget in
-                        VStack(spacing: 7) {
-                            NumberWidget(top: widget.top, number: widget.number, bottom: widget.bottom)
-                            WidgetLabel()
-                        }
-                    }
-                    if row.count == 1 { Color.clear.frame(maxWidth: .infinity) }
-                }
-                .frame(width: 338)
-                .padding(.top, 16)
-                .rise(6 + index, base: 0.2)
+            HStack(spacing: 22) {
+                ArtWidget(tracker: sinceTracker, number: "\(model.daysTogether)", unit: String(localized: "gün"))
+                ArtWidget(tracker: untilTracker, number: "12", unit: String(localized: "gün kaldı"))
             }
+            .frame(width: 338)
+            .padding(.top, 22)
+            .rise(6, base: 0.2)
+            VStack(spacing: 8) {
+                ForEach(Array(notes.enumerated()), id: \.offset) { index, note in
+                    NoteCard(name: note.0, text: note.1, time: note.2, figure: kind.figure)
+                        .frame(width: 338 / 1.22)
+                        .scaleEffect(1.22)
+                        .frame(height: 56)
+                        .rise(8 + index * 3, base: 0.3)
+                }
+            }
+            .padding(.top, 54)
             Spacer(minLength: 0)
         }
         .padding(.top, 66)
+    }
+
+    private var sinceTracker: Tracker {
+        trackers.first { $0.style == .daysSince }
+            ?? TrackerCatalog.suggestions(for: kind).first { $0.style == .daysSince }!
+    }
+
+    private var untilTracker: Tracker {
+        trackers.first { $0.style == .daysUntil }
+            ?? TrackerCatalog.suggestions(for: kind).first { $0.style == .daysUntil }!
+    }
+
+    /// Two notifications, newest first: what the other side does without typing a word.
+    private var notes: [(String, String, String)] {
+        let other = model.copy.otherDisplayName
+        switch kind {
+        case .love:
+            return [(other, String(localized: "seni özledi."), String(localized: "şimdi")),
+                    (other, String(localized: "eve vardı."), String(localized: "4 dk önce"))]
+        case .bff:
+            return [(other, String(localized: "seni dürttü."), String(localized: "şimdi")),
+                    (other, String(localized: "eve vardı."), String(localized: "4 dk önce"))]
+        case .crew:
+            return [(other, String(localized: "Ece herkesi çağırıyor."), String(localized: "şimdi")),
+                    (other, String(localized: "Can eve vardı."), String(localized: "4 dk önce"))]
+        }
     }
 
     private var myTile: StatusTile {
@@ -148,46 +176,6 @@ struct PreviewStep: View {
         }
         return StatusTile(name: model.copy.otherDisplayName, icon: .sleeping, status: String(localized: "Uyuyor"),
                           meta: String(localized: "alarmına 7 dk var"))
-    }
-
-    // MARK: Small widgets
-
-    private struct Small: Identifiable {
-        let id: String
-        let top: String
-        let number: String
-        let bottom: String
-    }
-
-    /// Four small widgets: the trackers they chose first, then the kind's other suggestions,
-    /// so the home screen always looks lived-in.
-    private var smallWidgets: [Small] {
-        var chosen = Array(trackers.prefix(4))
-        for extra in TrackerCatalog.suggestions(for: kind) where chosen.count < 4 && !chosen.contains(where: { $0.id == extra.id }) {
-            chosen.append(extra)
-        }
-        return chosen.map(sample)
-    }
-
-    private func sample(_ t: Tracker) -> Small {
-        let me = draft.myName.trimmed.isEmpty ? String(localized: "sen") : draft.myName.trimmed
-        let other = model.copy.otherDisplayName
-        switch t.style {
-        case .daysSince:
-            let days = model.daysTogether
-            if t.title.contains("yıl"), days >= 365 {
-                return Small(id: t.id, top: t.title, number: "\(days / 365)", bottom: String(localized: "yıl"))
-            }
-            return Small(id: t.id, top: t.title, number: "\(days)", bottom: String(localized: "gün"))
-        case .daysUntil:
-            return Small(id: t.id, top: t.title, number: "12", bottom: String(localized: "gün kaldı"))
-        case .versus:
-            return Small(id: t.id, top: t.title, number: "3 · 5", bottom: kind == .crew ? String(localized: "sen · lider") : "\(me) · \(other)")
-        case .distance:
-            return Small(id: t.id, top: t.title, number: "348", bottom: String(localized: "km"))
-        case .steps:
-            return Small(id: t.id, top: t.title, number: "8.412", bottom: String(localized: "\(other) bugün"))
-        }
     }
 
     private var kind: ConnectionKind { draft.kind }
@@ -226,8 +214,43 @@ struct PreviewStep: View {
     }
 }
 
-private extension Array {
-    func chunked(_ size: Int) -> [[Element]] {
-        stride(from: 0, to: count, by: size).map { Array(self[$0..<Swift.min($0 + size, count)]) }
+/// A small widget in the tracker shelf's language: the drawing, lit, over one serif number.
+private struct ArtWidget: View {
+    let tracker: Tracker
+    let number: String
+    let unit: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TrackerArt(for: tracker, isLit: true)
+                .frame(height: 50)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 6)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(verbatim: number)
+                    .font(Typography.serif(40))
+                    .tracking(-1.2)
+                    .foregroundStyle(Palette.ink)
+                Text(verbatim: unit)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.ink.opacity(0.6))
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            Text(verbatim: tracker.title)
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.ink.opacity(0.6))
+                .lineLimit(1)
+                .padding(.top, 3)
+        }
+        .padding(15)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .aspectRatio(1, contentMode: .fit)
+        .background(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(Palette.surface.opacity(0.92))
+                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Palette.ink.opacity(0.08)))
+                .shadow(color: .black.opacity(0.45), radius: 18, y: 12)
+        )
     }
 }

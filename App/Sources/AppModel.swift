@@ -45,8 +45,9 @@ final class AppModel {
         // `-seniSignIn` with `-seniTestUser email pw` signs in at launch (simulator E2E).
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-seniFixture"), i + 1 < args.count {
-            corner.loadFixture(args[i + 1])
-            return route(to: .home)
+            let name = args[i + 1]
+            corner.loadFixture(name == "locked" ? "pair" : name)
+            return route(to: name == "locked" ? .locked : .home)
         }
         if args.contains("-seniSignIn"), let i = args.firstIndex(of: "-seniTestUser"), i + 2 < args.count {
             await cloud.signOut()

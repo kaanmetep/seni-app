@@ -22,7 +22,25 @@ Apple sign-in only, crew max 6, commit + push to main at every step.
   join with a key; nudge from app and from the widget; status change; reunion date; crew corner (amber);
   locked paywall when the subscription lapses; Release build compiles; 24 unit tests + 49 backend checks.
 
-## Waiting on Kaan
-- APNs key (.p8 + Key ID) → push notifications.
-- App Store Connect: create the subscription group + products (ids in docs/STATE.md).
-- Revoke the overnight Supabase access token `seni-claude-build` (expires in 7 days anyway).
+Later in the night: kalp atışı (hold the heart → the other phone feels four heartbeats), widget glow
+"Ece seni özledi · 5 dk", partner name on the waiting screen, years on "kaç yıllık" trackers, wake-up
+alarm in Settings (iOS 26+), privacy manifests, version 1.0.0, account deletion verified from the UI.
+
+## Waiting on Kaan (morning)
+1. Plug in + unlock the iPhone, run `scripts/run-device.sh` (signing with the new capabilities already passed).
+2. Try a real purchase from Xcode (Run uses App/Seni.storekit) and Sign in with Apple on the phone
+   (the simulator path uses test accounts: `-seniTestUser`, see CLAUDE.md).
+3. APNs key → Supabase function secrets `APNS_KEY`, `APNS_KEY_ID` (docs/APPSTORE.md step 4).
+4. App Store Connect: app + the two subscription products (docs/APPSTORE.md), listing text is ready there.
+5. Host web/privacy.html at getseni.app/privacy (+ AASA for invite links) once the domain is bought.
+6. Supabase: the overnight access token `seni-claude-build` (Account → Access Tokens) can be revoked;
+   it expires in 7 days anyway. You are still signed in to Supabase in the app's browser pane.
+7. Test users (sim-*@seni.test) and their corners are in the database; delete them before launch:
+   `scripts/sql.sh -e "delete from auth.users where email like '%@seni.test'"`.
+
+## Known gaps (honest list)
+- Purchases are trusted from the device (`TODO(server-verify)`): add App Store Server API verification.
+- Real Sign in with Apple and real StoreKit purchases were not exercised in the simulator (no Apple ID /
+  StoreKit config under simctl); both use the standard APIs and were compiled for device.
+- Push delivery not verified end to end (no APNs key yet); triggers + function return 200.
+- Distance and steps were tested on the backend, not with real device sensors.

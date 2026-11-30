@@ -31,7 +31,7 @@ final class SeniCoreTests: XCTestCase {
 
     func testInviteCode() {
         let code = InviteCode.make()
-        XCTAssertEqual(code.count, 6)
+        XCTAssertEqual(code.count, 8)
         XCTAssertFalse(code.contains { "01OIL".contains($0) })
         XCTAssertEqual(InviteCode.display("4F2QK8"), "4F2Q K8")
     }

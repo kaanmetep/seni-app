@@ -38,11 +38,11 @@ public struct OnboardingDraft: Codable, Equatable, Sendable {
     }
 }
 
-/// Short, unambiguous invite codes ("4F2Q K8"). No 0/O, 1/I/L.
+/// Short, unambiguous invite keys ("4F2Q K8MX", 8 like the server's). No 0/O, 1/I/L.
 public enum InviteCode {
     static let alphabet = Array("23456789ABCDEFGHJKMNPQRSTUVWXYZ")
 
-    public static func make(length: Int = 6) -> String {
+    public static func make(length: Int = 8) -> String {
         String((0..<length).map { _ in alphabet.randomElement()! })
     }
 

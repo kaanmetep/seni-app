@@ -191,8 +191,8 @@ public final class CornerModel {
 
     /// "Mesafe" tile, one tap: turn sharing on, ask for location if needed, upload a coarse fix.
     public func startSharingDistance() async {
-        UserDefaults.standard.set(true, forKey: SharedSettings.shareDistanceKey)
         if isFixture { return }
+        UserDefaults.standard.set(true, forKey: SharedSettings.shareDistanceKey)
         guard let fix = await PresenceEngine.shared.coarseLocation(askIfNeeded: true) else {
             show(String(localized: "Konum izni kapalı. Ayarlar'dan açınca mesafe görünür."))
             return
@@ -203,8 +203,8 @@ public final class CornerModel {
 
     /// "Adım" tile, one tap: turn sharing on and upload today's steps.
     public func startSharingSteps() async {
-        UserDefaults.standard.set(true, forKey: SharedSettings.shareStepsKey)
         if isFixture { return }
+        UserDefaults.standard.set(true, forKey: SharedSettings.shareStepsKey)
         guard let steps = await PresenceEngine.shared.stepsToday() else {
             show(String(localized: "Hareket izni kapalı. Ayarlar'dan açınca adımların görünür."))
             return

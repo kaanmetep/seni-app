@@ -54,11 +54,6 @@ struct WhoStep: View {
                         choice(kind).rise(index + 1, base: wordsAt, entrance)
                     }
                 }
-                ExampleLine(kind: chosen, delay: isOpening && !hasSwitched ? wordsAt + 0.5 : 0.25)
-                    .id(chosen)
-                    .transition(.opacity)
-                    .padding(.top, 18)
-                    .rise(4, base: wordsAt, entrance)
                 Spacer(minLength: 12)
             }
         } aside: {

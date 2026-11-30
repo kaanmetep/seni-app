@@ -182,10 +182,10 @@ struct SettingsView: View {
     private var subscriptionValue: String {
         if let until = subs.activeUntil, subs.isSubscribed {
             let plan = subs.activePlan == .yearly ? String(localized: "Yıllık") : String(localized: "Aylık")
-            return String(localized: "\(plan) · \(until.formatted(.dateTime.day().month(.abbreviated)))'e kadar")
+            return String(localized: "\(plan) · yenileme \(until.formatted(.dateTime.day().month(.wide)))")
         }
         if let s = snap, s.isPremium(), let until = s.premiumUntil {
-            return String(localized: "Köşe açık · \(until.formatted(.dateTime.day().month(.abbreviated)))'e kadar")
+            return String(localized: "Köşe açık · bitiş \(until.formatted(.dateTime.day().month(.wide)))")
         }
         return String(localized: "Yok")
     }

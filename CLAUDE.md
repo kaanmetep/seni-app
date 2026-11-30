@@ -38,7 +38,7 @@ Packages/SeniKit/                Everything else, as a local Swift package with 
     ScenePieces.swift            NoteCard (notification-like), CountUpNumber, ScoreNumber, ThreadDivider.
     LightMotes.swift             Faint dust drifting up through the light (first screen), LiveDot.
     LineIcons.swift              Hand-drawn status icons (home, out, on the way, waiting, sleeping, coffee, book).
-    TrackerArt.swift             Line drawing per tracker (calendar, hourglass, swirl = Büyük işler, pins = km, footsteps…), accent lit when chosen.
+    TrackerArt.swift             Line drawing per tracker (calendar, hourglass, swirl = Tuvalet ligi, pins = km, footsteps…), accent lit when chosen.
     PhraseReveal.swift           A sentence arriving word group by word group at reading pace (+ timing, FlowLayout).
     PhoneMock.swift              Line-language iPhone (titanium edge, island, status bar, tinted wallpaper); screen laid out at 393×852 and scaled.
     WidgetPieces.swift           In-app renderings of widgets (StatusTile, PairWidget, NumberWidget).

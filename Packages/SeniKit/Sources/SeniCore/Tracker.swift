@@ -42,7 +42,7 @@ public enum TrackerCatalog {
             [
                 Tracker(id: "together", title: "Birlikte kaç gün", style: .daysSince),
                 Tracker(id: "reunion", title: "Kavuşmaya kaç gün", style: .daysUntil),
-                Tracker(id: "poop", title: "Büyük işler", style: .versus),
+                Tracker(id: "poop", title: "Tuvalet ligi", style: .versus),
                 Tracker(id: "distance", title: "Aranızda kaç km", style: .distance),
                 Tracker(id: "steps", title: "Adım sayısı", style: .steps),
             ]
@@ -50,7 +50,7 @@ public enum TrackerCatalog {
             [
                 Tracker(id: "friends-since", title: "Kaç yıllık arkadaşız", style: .daysSince),
                 Tracker(id: "meetup", title: "Buluşmaya kaç gün", style: .daysUntil),
-                Tracker(id: "poop", title: "Büyük işler", style: .versus),
+                Tracker(id: "poop", title: "Tuvalet ligi", style: .versus),
                 Tracker(id: "late", title: "Kim kaç kez geç kaldı", style: .versus),
                 Tracker(id: "coffee", title: "Kahve", style: .versus),
                 Tracker(id: "voice", title: "Sesli mesaj", style: .versus),
@@ -61,7 +61,7 @@ public enum TrackerCatalog {
                 Tracker(id: "meetup", title: "Buluşmaya kaç gün", style: .daysUntil),
                 Tracker(id: "late", title: "Kim hep geç kalıyor", style: .versus),
                 Tracker(id: "bill", title: "Hesabı kim ödedi", style: .versus),
-                Tracker(id: "poop", title: "Büyük işler", style: .versus),
+                Tracker(id: "poop", title: "Tuvalet ligi", style: .versus),
                 Tracker(id: "coffee", title: "Kahve", style: .versus),
             ]
         }

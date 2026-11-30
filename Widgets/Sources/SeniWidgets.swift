@@ -411,7 +411,7 @@ extension CornerSnapshot {
                 .init(id: me, name: "Kaan", joinedAt: now, status: .init(state: "home", source: "auto", since: now.addingTimeInterval(-3600), updatedAt: now)),
                 .init(id: other, name: "Elif", joinedAt: now, status: .init(state: "onTheWay", source: "auto", since: now.addingTimeInterval(-720), updatedAt: now), km: 3.4),
             ],
-            trackers: [.init(id: "poop", title: "Büyük işler", style: .versus, counts: [me.uuidString.lowercased(): 3, other.uuidString.lowercased(): 5])],
+            trackers: [.init(id: "poop", title: "Tuvalet ligi", style: .versus, counts: [me.uuidString.lowercased(): 3, other.uuidString.lowercased(): 5])],
             lastNudge: nil)
     }
 }

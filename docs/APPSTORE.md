@@ -34,7 +34,7 @@ Evde mi, yolda mı, uyuyor mu? Widget'ın kendiliğinden güncellenir. Eve vard�
 Tek dokunuş, yazmadan. Widget'tan bile.
 
 Her günü sayın
-Kaç gündür birliktesiniz, kavuşmaya kaç gün kaldı, aranızda kaç km var. Bir de “büyük işler” skoru.
+Kaç gündür birliktesiniz, kavuşmaya kaç gün kaldı, aranızda kaç km var. Bir de “Tuvalet ligi”: kim önde?
 
 Sevgilinle, en yakın arkadaşınla ya da en fazla 6 kişilik grubunla.
 

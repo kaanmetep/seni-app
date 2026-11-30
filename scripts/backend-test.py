@@ -102,7 +102,7 @@ try:
     print("create corner")
     trackers = [{"id": "together", "title": "Birlikte kaç gün", "style": "daysSince"},
                 {"id": "reunion", "title": "Kavuşmaya kaç gün", "style": "daysUntil"},
-                {"id": "poop", "title": "Büyük işler", "style": "versus"},
+                {"id": "poop", "title": "Tuvalet ligi", "style": "versus"},
                 {"id": "distance", "title": "Aranızda kaç km", "style": "distance"}]
     check(err(rpc(a, "create_corner", p_kind="love", p_my_name="  ", p_since="2025-01-01")) == "name_required",
           "empty name refused")
@@ -168,6 +168,22 @@ try:
     s, n = rpc(a, "bump_tracker", p_corner=corner, p_tracker="poop", p_delta=-1)
     check(n == 0, "never below 0", n)
     check(err(rpc(a, "bump_tracker", p_corner=corner, p_tracker="poop", p_delta=5)) == "bad_delta", "delta ±1 only")
+    # lead push: b went 1·1 → 2·1 (a real overtake) → exactly one record, for b; a's first +1 against 0 is not one
+    s, leads = call("GET", f"/rest/v1/lead_pushes?corner_id=eq.{corner}&select=user_id,tracker_id", key=SERVICE)
+    check(s == 200 and leads == [{"user_id": b["id"], "tracker_id": "poop"}], "overtake records one lead push (b)", (s, leads))
+    rpc(a, "bump_tracker", p_corner=corner, p_tracker="poop")
+    rpc(a, "bump_tracker", p_corner=corner, p_tracker="poop")
+    rpc(a, "bump_tracker", p_corner=corner, p_tracker="poop")  # a 3 · b 2: a overtakes
+    rpc(b, "bump_tracker", p_corner=corner, p_tracker="poop")
+    rpc(b, "bump_tracker", p_corner=corner, p_tracker="poop")  # b 4 · a 3: b again, within 10 min
+    s, leads = call("GET", f"/rest/v1/lead_pushes?corner_id=eq.{corner}&select=user_id,at&order=user_id", key=SERVICE)
+    check(s == 200 and len(leads) == 2, "a's overtake recorded, b's repeat within 10 min not doubled", leads)
+    s, outsider = call("GET", f"/rest/v1/lead_pushes?corner_id=eq.{corner}", token=a["token"])
+    check(s in (401, 403) or outsider == [], "lead_pushes not readable by users", (s, outsider))
+    for _ in range(3):
+        rpc(a, "bump_tracker", p_corner=corner, p_tracker="poop", p_delta=-1)
+    for _ in range(2):
+        rpc(b, "bump_tracker", p_corner=corner, p_tracker="poop", p_delta=-1)  # back to a 0 · b 2 for the checks below
     s, snap = rpc(b, "corner_snapshot")
     poop = next(t for t in snap["trackers"] if t["id"] == "poop")
     check(poop["counts"].get(b["id"]) == 2 and poop["counts"].get(a["id"]) == 0, "counts per member", poop)

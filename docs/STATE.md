@@ -36,7 +36,7 @@ Name **seni** (always lowercase in the UI), domain getseni.app (not bought yet),
    Each scene's sentence arrives word group by word group (`PhraseReveal`, reading pace); the thread to the
    next scene starts as soon as the last group appears, so `Pace.first` is computed from the copy.
 3. **Trackers** ("Neyi sayalım?", 01 — 02). Love shelf, exactly (Kaan): Birlikte kaç gün (only default) ·
-   Kavuşmaya kaç gün · Büyük işler (poop, witty name) · Aranızda kaç km · Adım sayısı · Kendin yaz.
+   Kavuşmaya kaç gün · Tuvalet ligi (poop) · Aranızda kaç km · Adım sayısı · Kendin yaz.
    Layout: a contact sheet, two columns divided by hairlines (no boxes); each
    tracker is a `TrackerArt` line drawing + serif label; chosen = bright with its light on + SelectionDot, others 0.3
    and unlit. Last cell "Kendin yaz" (pen). The sheet fades out under the title and above the bottom row.

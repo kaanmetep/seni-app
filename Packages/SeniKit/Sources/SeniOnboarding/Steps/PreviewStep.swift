@@ -266,11 +266,12 @@ struct PreviewStep: View {
             ?? TrackerCatalog.suggestions(for: kind).first { $0.style == .daysUntil }!
     }
 
-    /// Two notifications, newest first: what the other side does without typing a word.
+    /// Three notifications, newest first: an alarm about to ring, the toilet league, a homecoming.
     private var notes: [(String, String, String)] {
         let other = kind == .crew ? String(localized: "Ece") : model.copy.otherDisplayName
         let app = String(localized: "Seni")
         return [(app, String(localized: "\(TurkishSuffix.genitive(other)) alarmının bitmesine 7 dk kaldı."), String(localized: "şimdi")),
+                (app, String(localized: "\(other) Tuvalet liginde öne geçti. 5 · 3"), String(localized: "12 dk önce")),
                 (app, String(localized: "\(other) eve vardı."), String(localized: "4 saat önce"))]
     }
 

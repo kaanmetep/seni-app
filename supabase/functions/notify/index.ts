@@ -1,5 +1,6 @@
 // Seni push notifications (APNs, token auth).
-// Called by database triggers (pg_net) with { type: "nudge", id } or { type: "status", user_id, state, source }.
+// Called by database triggers (pg_net) with { type: "nudge", id }, { type: "status", user_id, state, source }
+// or { type: "lead", corner_id, tracker_id, user_id, mine, theirs }.
 // Secrets (Supabase → Edge Functions → Secrets): APNS_KEY (contents of the .p8), APNS_KEY_ID,
 // APNS_TEAM_ID, HOOK_SECRET. Without the APNs key it logs and returns 200, so nothing breaks.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -17,6 +18,7 @@ Deno.serve(async (req) => {
   try {
     if (body.type === "nudge") await onNudge(body.id);
     if (body.type === "status") await onStatus(body.user_id, body.state, body.source);
+    if (body.type === "lead") await onLead(body.corner_id, body.tracker_id, body.user_id, body.mine, body.theirs);
   } catch (e) {
     console.error("notify failed", e);
   }
@@ -53,6 +55,19 @@ async function onStatus(userId: string, state: string, source: string) {
     // everything else: silent, so widgets refresh
     await sendTo(others, { aps: { "content-available": 1 }, kind: "status" }, true);
   }
+}
+
+// "Arda Tuvalet liginde öne geçti. 5 · 3"
+async function onLead(cornerId: string, trackerId: string, userId: string, mine: number, theirs: number) {
+  const { data: t } = await supabase.from("trackers").select("title").eq("corner_id", cornerId).eq("id", trackerId).single();
+  const { data: members } = await supabase.from("corner_members").select("user_id, display_name").eq("corner_id", cornerId);
+  const name = members?.find((m) => m.user_id === userId)?.display_name ?? "seni";
+  const others = (members ?? []).filter((m) => m.user_id !== userId).map((m) => m.user_id);
+  const where = trackerId === "poop" ? "Tuvalet liginde" : `“${t?.title ?? "Sayaç"}” sayacında`;
+  await sendTo(others, {
+    aps: { alert: { body: `${name} ${where} öne geçti. ${mine} · ${theirs}` }, sound: "default", "thread-id": "trackers" },
+    kind: "lead",
+  });
 }
 
 async function sendTo(userIds: string[], payload: Record<string, unknown>, background = false) {

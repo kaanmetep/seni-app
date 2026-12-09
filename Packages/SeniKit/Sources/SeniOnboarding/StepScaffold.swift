@@ -8,9 +8,13 @@ struct StepScaffold<Content: View, Aside: View, Action: View>: View {
     var showsWordmark = false
     /// When the wordmark's heart switches on (seconds); `nil` = already lit.
     var wordmarkLightsAt: Double? = nil
+    /// When the wordmark itself enters (seconds).
+    var wordmarkDelay: Double = 0
     /// When the bottom row (note + forward button) starts to enter, and how.
     var bottomDelay: Double = 0
     var bottomEntrance: Entrance = .standard
+    /// Replaces the back button's default (previous step), e.g. to step back inside a screen.
+    var onBack: (() -> Void)? = nil
     @ViewBuilder let content: () -> Content
     @ViewBuilder let aside: () -> Aside
     @ViewBuilder let action: () -> Action
@@ -19,8 +23,10 @@ struct StepScaffold<Content: View, Aside: View, Action: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             topBar
                 .frame(height: 40)
+            // minHeight 0: tall content never pushes the top bar (and the wordmark) up, so the
+            // wordmark sits in the same place on every step
             content()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
             HStack(alignment: .center) {
                 aside().rise(5, base: bottomDelay, bottomEntrance)
                 Spacer(minLength: 16)
@@ -35,7 +41,7 @@ struct StepScaffold<Content: View, Aside: View, Action: View>: View {
     private var topBar: some View {
         HStack(spacing: 14) {
             if model.step.showsBack {
-                Button(action: model.goBack) {
+                Button(action: onBack ?? model.goBack) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 15, weight: .regular))
                         .foregroundStyle(Palette.mute)
@@ -57,7 +63,7 @@ struct StepScaffold<Content: View, Aside: View, Action: View>: View {
             // wordmark sits top-right
             if showsWordmark {
                 Wordmark(size: 21, lightsAt: wordmarkLightsAt)
-                    .rise(0)
+                    .rise(0, base: wordmarkDelay)
             }
         }
     }

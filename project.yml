@@ -65,8 +65,8 @@ targets:
         PRODUCT_NAME: Seni
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        # Per-mode icons the user can opt into (rings = friend, loops = group). Rendered by scripts/make-icons.sh.
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Rings AppIcon-Loops"
+        # friend/group icons, unused in v1 (couples only); the iconsets stay in Assets for when those modes return
+        # ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Rings AppIcon-Loops"
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: YES

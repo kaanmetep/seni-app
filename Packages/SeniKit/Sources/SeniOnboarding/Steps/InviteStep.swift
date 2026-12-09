@@ -16,10 +16,8 @@ struct InviteStep: View {
     var body: some View {
         StepScaffold(model: model, showsWordmark: true) {
             VStack(alignment: .leading, spacing: 0) {
-                ThreadMark(model.draft.kind.figure, writesIn: false, width: 3.2)
-                    .frame(maxHeight: 150)
-                    .padding(.horizontal, -28)
-                    .padding(.top, 4)
+                SignMark(figure: model.draft.kind.figure, writesIn: false)
+                    .padding(.top, 6)
                     .rise(0)
                 Spacer(minLength: 8)
                 Title(verbatim: model.copy.inviteTitle, size: 52)

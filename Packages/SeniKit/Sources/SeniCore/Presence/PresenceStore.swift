@@ -57,10 +57,13 @@ public struct HomePlace: Codable, Equatable, Sendable {
     public var longitude: Double
     /// Meters. iOS needs ~100 m+ to be reliable; 150 m covers GPS drift in apartments.
     public var radius: Double
+    /// How sure the fix was, meters (nil for homes saved before this was kept).
+    public var accuracy: Double?
 
-    public init(latitude: Double, longitude: Double, radius: Double = 150) {
+    public init(latitude: Double, longitude: Double, radius: Double = 150, accuracy: Double? = nil) {
         self.latitude = latitude
         self.longitude = longitude
         self.radius = radius
+        self.accuracy = accuracy
     }
 }

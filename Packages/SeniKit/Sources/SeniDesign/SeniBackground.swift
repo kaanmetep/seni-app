@@ -7,7 +7,10 @@ public struct SeniBackground: View {
     @Environment(\.neonTint) private var tint
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init() {}
+    /// 1 = the usual leak. Lower where something else on the screen is the light (the first screen's mark).
+    private let strength: Double
+
+    public init(strength: Double = 1) { self.strength = strength }
 
     public var body: some View {
         ZStack {
@@ -29,7 +32,7 @@ public struct SeniBackground: View {
                         .position(x: 0, y: h * 1.06)
                         .blur(radius: 90)
                 }
-                .opacity(breathe ? 0.78 : 1)
+                .opacity((breathe ? 0.78 : 1) * strength)
             }
         }
         .ignoresSafeArea()

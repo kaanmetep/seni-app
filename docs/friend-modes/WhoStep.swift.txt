@@ -47,10 +47,10 @@ struct WhoStep: View {
                     .padding(.top, OnboardingLayout.markTop)
                 Spacer(minLength: 20)
                 question
-                    .padding(.bottom, 20)
+                    .padding(.bottom, 26)
                     .parallax(2)
                     .rise(0, base: wordsAt, entrance)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(kinds.enumerated()), id: \.element) { index, kind in
                         choice(kind).rise(index + 1, base: wordsAt, entrance)
                     }
@@ -76,13 +76,19 @@ struct WhoStep: View {
 
     // MARK: Question
 
-    /// Its own layer: the question in Caslon's regular weight, the same family as the answers
-    /// but clearly a voice above them.
+    /// Two quiet levels above the answers: a small native-sans welcome, then the question
+    /// itself in Caslon regular, big enough to be read as the screen's title.
     private var question: some View {
-        Text("seni'yi kiminle kullanacaksın?")
-            .font(Typography.serifRegular(19))
-            .tracking(-0.1)
-            .foregroundStyle(Palette.ink.opacity(0.72))
+        VStack(alignment: .leading, spacing: 10) {
+            Text("seni'ye hoş geldin.")
+                .font(Typography.small)
+                .foregroundStyle(Palette.mute)
+            Text("Kiminle yakın kalmak istersin?")
+                .font(Typography.serifRegular(25))
+                .tracking(-0.3)
+                .foregroundStyle(Palette.ink.opacity(0.92))
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     // MARK: Mark
@@ -143,6 +149,9 @@ struct WhoStep: View {
 
     // MARK: Choices
 
+    /// Answers are the biggest type on the page but stay below the mark: 46 pt shouted over it.
+    private static let answerSize: CGFloat = 36
+
     private func choice(_ kind: ConnectionKind) -> some View {
         let isChosen = kind == chosen
         return Button {
@@ -152,7 +161,7 @@ struct WhoStep: View {
             withAnimation(.smooth(duration: 0.55)) { model.choose(kind) }
         } label: {
             Text(OnboardingCopy.whoWord(kind))
-                .displayStyle(46)
+                .displayStyle(Self.answerSize)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .overlay {
@@ -161,7 +170,7 @@ struct WhoStep: View {
                         Glint(trigger: switchCount, delay: switchCount == 0 && isOpening ? wordsAt + 0.9 : 0.25)
                             .mask {
                                 Text(OnboardingCopy.whoWord(kind))
-                                    .displayStyle(46)
+                                    .displayStyle(Self.answerSize)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.7)
                             }
@@ -169,25 +178,10 @@ struct WhoStep: View {
                     }
                 }
                 // the neon's warmth on its word
-                .shadow(color: isChosen ? tint.glow.color.opacity(0.22) : .clear, radius: 16, y: 6)
-                // depth of field: the chosen word is in focus, the others sit further back
-                .opacity(isChosen ? 1 : 0.24)
-                .blur(radius: isChosen ? 0 : 1.4)
-                .scaleEffect(isChosen ? 1 : 0.9, anchor: .leading)
-                .background(alignment: .leading) {
-                    if isChosen {
-                        // the light the neon underline throws up onto its word
-                        Ellipse()
-                            .fill(tint.bloom.color)
-                            .frame(width: 260, height: 70)
-                            .blur(radius: 38)
-                            .opacity(0.2)
-                            .offset(x: -10, y: 16)
-                            .matchedGeometryEffect(id: "pool", in: underline)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .padding(.bottom, 12)
+                .shadow(color: isChosen ? tint.glow.color.opacity(0.14) : .clear, radius: 14, y: 4)
+                // the others are simply quieter: no blur (blurred type read as a rendering fault)
+                .opacity(isChosen ? 1 : 0.22)
+                .padding(.bottom, 10)
                 .overlay(alignment: .bottomLeading) {
                     if isChosen {
                         NeonUnderline()
@@ -212,7 +206,7 @@ enum OnboardingLayout {
 }
 
 /// The old mark leaves softly: fades, blurs and settles a little.
-private struct Dissolve: ViewModifier {
+struct Dissolve: ViewModifier {
     let amount: Double
     func body(content: Content) -> some View {
         content
@@ -223,7 +217,7 @@ private struct Dissolve: ViewModifier {
 }
 
 /// A soft bloom of the new light behind the mark whenever the choice changes.
-private struct LightBurst: View {
+struct LightBurst: View {
     let trigger: ConnectionKind
     @Environment(\.neonTint) private var tint
 

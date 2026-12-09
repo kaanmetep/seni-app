@@ -33,14 +33,15 @@ public struct OnboardingServices {
 @Observable
 public final class OnboardingModel {
     private(set) var step: OnboardingStep = .who
-    /// Position of the chosen kind (0 = partner, 1 = friend, 2 = group). Changed inside an
-    /// animation, so the neon tint flows from one color to the next. Not persisted.
-    var wheelPosition: CGFloat = 0
     /// The slow opening (mark writes in first, then the words) plays once per launch.
     /// Coming back to the first screen later uses the quick version.
     var openingPlayed = false
     /// Same for the feature intro on the second screen.
     var heroPlayed = false
+    /// The three group names have been introduced (coming back skips straight to the choices).
+    var groupsPlayed = false
+    /// The group whose choices are open on the groups screen.
+    var activeGroup: TrackerGroup = .now
     /// Direction of the last move, for haptics/analytics later.
     private(set) var movedForward = true
 
@@ -69,14 +70,12 @@ public final class OnboardingModel {
         self.services = services
         self.onFinish = onFinish
         self.draft = store.load() ?? OnboardingDraft()
-        // Onboarding always opens on the first screen, and that screen always opens on
-        // "Sevgilimle.", even if a previous session had picked something else.
-        choose(.love)
+        // couples only in v1 (an old draft may still say a friend mode)
+        draft.kind = .love
         // drop selections of trackers that no longer exist (the catalog changes between builds)
         let valid = Set(trackerOptions.map(\.id))
         if !draft.trackerIDs.isSubset(of: valid) { draft.trackerIDs.formIntersection(valid) }
         if draft.trackerIDs.isEmpty { draft.trackerIDs = TrackerCatalog.defaultSelection(for: draft.kind) }
-        self.wheelPosition = CGFloat(draft.kind.wheelIndex)
         #if DEBUG
         // Debug only: `-seniStep 4` launches straight onto a screen (for screenshots).
         let args = ProcessInfo.processInfo.arguments
@@ -84,7 +83,20 @@ public final class OnboardingModel {
            let raw = Int(args[i + 1]), let jump = OnboardingStep(rawValue: raw) {
             step = jump
             openingPlayed = true
-            heroPlayed = jump.rawValue > OnboardingStep.hero.rawValue
+            heroPlayed = true
+            groupsPlayed = jump.rawValue > OnboardingStep.groups.rawValue
+            if jump == .groups, let g = args.firstIndex(of: "-seniGroup"), g + 1 < args.count,
+               let raw = Int(args[g + 1]), let group = TrackerGroup(rawValue: raw) {
+                groupsPlayed = true
+                activeGroup = group
+            }
+            // `-seniLive sleep,battery` / `-seniTrackers together,gym,poop`: preview a given pick
+            if let l = args.firstIndex(of: "-seniLive"), l + 1 < args.count {
+                draft.chosenLive = Set(args[l + 1].split(separator: ",").compactMap { LiveShare(rawValue: String($0)) })
+            }
+            if let t = args.firstIndex(of: "-seniTrackers"), t + 1 < args.count {
+                draft.trackerIDs = Set(args[t + 1].split(separator: ",").map(String.init))
+            }
             if draft.myName.trimmed.isEmpty { draft.myName = "Kaan" }
             if draft.otherName.trimmed.isEmpty { draft.otherName = "Ece" }
         }
@@ -92,7 +104,7 @@ public final class OnboardingModel {
     }
 
     /// The light of the moment, in the chosen kind's color.
-    var tint: NeonTint { ConnectionKind.tint(at: wheelPosition) }
+    var tint: NeonTint { draft.kind.tint }
 
     var copy: OnboardingCopy { OnboardingCopy(draft: draft) }
 
@@ -107,6 +119,18 @@ public final class OnboardingModel {
         errorText = nil
         withAnimation(Motion.ease(0.5)) { step = next }
     }
+
+    #if DEBUG
+    /// Dev only: straight to a screen with sample names, skipping the films (Kaan 2026-12-09).
+    func debugJump(to target: OnboardingStep) {
+        openingPlayed = true; heroPlayed = true; groupsPlayed = true
+        if draft.myName.trimmed.isEmpty { draft.myName = "Kaan" }
+        if draft.otherName.trimmed.isEmpty { draft.otherName = "Ece" }
+        movedForward = true
+        errorText = nil
+        withAnimation(Motion.ease(0.5)) { step = target }
+    }
+    #endif
 
     func goBack() {
         guard var previous = step.previous else { return }
@@ -123,25 +147,16 @@ public final class OnboardingModel {
 
     func finish() {
         draft.isFinished = true
+        // what was picked under "Şu an." is set up on home, right after this
+        if let live = draft.liveShares { LiveShare.store(live) }
         onFinish(draft)
     }
 
     var canContinue: Bool {
         switch step {
-        case .trackers: !draft.trackerIDs.isEmpty
         case .about: !draft.myName.trimmed.isEmpty && !draft.otherName.trimmed.isEmpty
         default: true
         }
-    }
-
-    // MARK: Who
-
-    func choose(_ kind: ConnectionKind) {
-        guard kind != draft.kind else { return }
-        draft.kind = kind
-        wheelPosition = CGFloat(kind.wheelIndex)
-        draft.trackerIDs = TrackerCatalog.defaultSelection(for: kind)
-        draft.customTrackers = []
     }
 
     // MARK: Trackers
@@ -158,10 +173,18 @@ public final class OnboardingModel {
         }
     }
 
-    func addCustomTracker(_ title: String) {
+    func options(in group: TrackerGroup) -> [Tracker] {
+        TrackerCatalog.suggestions(for: draft.kind, in: group) + draft.customTrackers.filter { $0.group == group }
+    }
+
+    func selectedCount(in group: TrackerGroup) -> Int {
+        options(in: group).filter { draft.trackerIDs.contains($0.id) }.count
+    }
+
+    func addCustomTracker(_ title: String, in group: TrackerGroup = .leagues) {
         let title = title.trimmed
         guard !title.isEmpty else { return }
-        let tracker = Tracker.custom(title: title)
+        let tracker = Tracker.custom(title: title, in: group)
         draft.customTrackers.append(tracker)
         draft.trackerIDs.insert(tracker.id)
     }
@@ -188,7 +211,7 @@ public final class OnboardingModel {
             }
             let corner = try await cloud.createCorner(
                 kind: draft.kind, myName: draft.myName.trimmed, since: draft.since,
-                name: draft.kind == .crew ? draft.otherName.trimmed : nil, reunion: nil,
+                name: nil, reunion: nil,
                 trackers: draft.selectedTrackers)
             await pushPremium(corner)
             inviteCode = try await cloud.snapshot()?.inviteCode

@@ -1,22 +1,20 @@
 import Foundation
 
-/// Who the user shares their corner with. Chosen on the first onboarding screen,
-/// changeable later in settings.
+/// Who the user shares their corner with.
+///
+/// v1 is couples only (Kaan, 2026-12-08). The best-friend (`bff`, 2 people) and friend-group
+/// (`crew`, up to 6) modes were built and then taken out of the app for v1; they may come back.
+/// What to restore when they do:
+///  - here: `case bff` / `case crew`, `maxMembers` 2 / 6, `isPair`;
+///  - SeniDesign/KindStyle.swift: figure `.rings` (bff) / `.loops` (crew), tint `.mint` / `.amber`.
+///    Those drawings and tints are still in SeniDesign/Neon.swift, unchanged, on purpose;
+///  - the first onboarding screen offered "Sevgilimle. / Arkadaşımla. / Arkadaş grubumla." and the
+///    mark rewrote itself as heart / rings / loops (git history before 2026-12-08: WhoVariants.swift);
+///  - the server still accepts 'bff' and 'crew' (supabase/migrations/0001_init.sql, capacity 6 for crew).
 public enum ConnectionKind: String, Codable, CaseIterable, Sendable {
     /// Partner. Exactly one other person.
     case love
-    /// Best friend. Exactly one other person.
-    case bff
-    /// Friend group. One invite link, up to `maxMembers` people in total.
-    case crew
 
     /// Total people in the corner, including the user.
-    public var maxMembers: Int {
-        switch self {
-        case .love, .bff: 2
-        case .crew: 6
-        }
-    }
-
-    public var isPair: Bool { maxMembers == 2 }
+    public var maxMembers: Int { 2 }
 }

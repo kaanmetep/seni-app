@@ -1,0 +1,540 @@
+import SeniCore
+import SeniDesign
+import SwiftUI
+
+/// Which first screen to show while we pick one (2026-12-06). Debug: `-seniWho lit|rows|list|sentence`.
+/// `lit` (2026-12-08) is `rows` without the hairlines: the choice is lit and underlined by the pen.
+enum WhoDesign: String {
+    case sentence, rows, list, lit
+
+    static var current: WhoDesign {
+        #if DEBUG
+        if let raw = UserDefaults.standard.string(forKey: "seniWho"), let d = WhoDesign(rawValue: raw) { return d }
+        #endif
+        return .rows
+    }
+}
+
+// MARK: - A · Sentence
+
+/// Centered. The mark, then one promise that names the person ("Sevgilin, hep yanında."),
+/// and the choice itself as a quiet three-word control at the bottom. Swiping switches too.
+struct WhoSentenceStep: View {
+    let model: OnboardingModel
+    @Namespace private var dot
+    @Environment(\.neonTint) private var tint
+    @State private var switchCount = 0
+    @State private var isOpening: Bool
+    @State private var isSignInPending = false
+
+    init(model: OnboardingModel) {
+        self.model = model
+        _isOpening = State(initialValue: !model.openingPlayed)
+    }
+
+    private var chosen: ConnectionKind { model.draft.kind }
+    private var wordsAt: Double { isOpening ? 1.9 : 0.4 }
+
+    var body: some View {
+        StepScaffold(model: model, showsWordmark: true, wordmarkLightsAt: isOpening ? 3.25 : nil,
+                     bottomDelay: isOpening ? wordsAt + 0.4 : 0.2) {
+            VStack(spacing: 0) {
+                mark
+                    .padding(.horizontal, -28)
+                    .parallax(-6)
+                Spacer(minLength: 16)
+                promise
+                    .rise(0, base: wordsAt)
+                Spacer(minLength: 16)
+                picker
+                    .rise(2, base: wordsAt)
+                    .padding(.bottom, 34)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 24).onEnded(swiped))
+        } aside: {
+            HStack(spacing: 18) {
+                TextAction("Davet kodum var") {
+                    withAnimation(Motion.ease(0.5)) { model.isJoining = true }
+                }
+                TextAction("Hesabım var") { isSignInPending = true }
+            }
+        } action: {
+            GoButton(action: model.goNext)
+        }
+        .onAppear { model.openingPlayed = true }
+        .sheet(isPresented: $isSignInPending) { SignInSheet(model: model) }
+    }
+
+    private var mark: some View {
+        ZStack {
+            LightBurst(trigger: chosen)
+            ThreadMark(chosen.figure,
+                       delay: isOpening && switchCount == 0 ? 0.25 : 0.1,
+                       duration: isOpening && switchCount == 0 ? ThreadMark.openingDuration : 1.4,
+                       respondsToTouch: true)
+                .id(switchCount)
+                .transition(.asymmetric(
+                    insertion: .identity,
+                    removal: .modifier(active: Dissolve(amount: 1), identity: Dissolve(amount: 0))))
+        }
+        .aspectRatio(ThreadFigure.aspect, contentMode: .fit)
+    }
+
+    private var promise: some View {
+        VStack(spacing: 14) {
+            VStack(spacing: 0) {
+                Text(Self.name(chosen))
+                    .displayStyle(44)
+                    .id(chosen)
+                    .transition(.blurReplace)
+                Text("hep yanında.")
+                    .font(Typography.serifRegular(44))
+                    .tracking(-0.9)
+                    .foregroundStyle(Palette.ink.opacity(0.9))
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Text(Self.detail(chosen))
+                .font(Typography.body)
+                .foregroundStyle(Palette.mute)
+                .id(chosen)
+                .transition(.opacity)
+        }
+        .multilineTextAlignment(.center)
+    }
+
+    private var picker: some View {
+        HStack(spacing: 30) {
+            ForEach(ConnectionKind.allCases, id: \.self) { kind in
+                let isChosen = kind == chosen
+                Button { pick(kind) } label: {
+                    VStack(spacing: 9) {
+                        Text(Self.tab(kind))
+                            .font(.system(size: 15, weight: isChosen ? .medium : .regular))
+                            .foregroundStyle(isChosen ? Palette.ink : Palette.mute)
+                        ZStack {
+                            Circle().fill(.clear).frame(width: 5, height: 5)
+                            if isChosen {
+                                Circle().fill(tint.mark.color)
+                                    .frame(width: 5, height: 5)
+                                    .shadow(color: tint.glow.color, radius: 4)
+                                    .matchedGeometryEffect(id: "dot", in: dot)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+        }
+        .sensoryFeedback(.selection, trigger: chosen)
+    }
+
+    private func pick(_ kind: ConnectionKind) {
+        guard kind != chosen else { return }
+        switchCount += 1
+        withAnimation(.smooth(duration: 0.55)) { model.choose(kind) }
+    }
+
+    private func swiped(_ value: DragGesture.Value) {
+        let all = ConnectionKind.allCases
+        guard abs(value.translation.width) > abs(value.translation.height),
+              let i = all.firstIndex(of: chosen) else { return }
+        let next = value.translation.width < 0 ? i + 1 : i - 1
+        if all.indices.contains(next) { pick(all[next]) }
+    }
+
+    static func name(_ kind: ConnectionKind) -> LocalizedStringKey {
+        switch kind {
+        case .love: "Sevgilin,"
+        case .bff: "Kankan,"
+        case .crew: "Arkadaşların,"
+        }
+    }
+
+    static func detail(_ kind: ConnectionKind) -> LocalizedStringKey {
+        switch kind {
+        case .love, .bff: "Ana ekranında: şu an nerede, ne yapıyor."
+        case .crew: "Ana ekranında: kim nerede, kim ne yapıyor."
+        }
+    }
+
+    static func tab(_ kind: ConnectionKind) -> LocalizedStringKey {
+        switch kind {
+        case .love: "Sevgili"
+        case .bff: "Arkadaş"
+        case .crew: "Grup"
+        }
+    }
+}
+
+// MARK: - B · Rows
+
+/// A quiet welcome and a title, the mark written small and centered in the gap between the title
+/// and the answers (it changes with the choice), then three rows divided by hairlines (no boxes).
+struct WhoRowsStep: View {
+    let model: OnboardingModel
+    @Environment(\.neonTint) private var tint
+    @State private var switchCount = 0
+    @State private var isOpening: Bool
+    @State private var isSignInPending = false
+    @State private var isReturningPending = false
+    /// The tube's light on the wall (0…1). It comes up only once the mark is fully written (Kaan).
+    @State private var wallGlow: Double = 0
+    /// `true`: no hairlines; the chosen answer is lit and the pen underlines it (WhoDesign.lit).
+    private let isLit: Bool
+
+    init(model: OnboardingModel, lit: Bool = true) {
+        self.model = model
+        self.isLit = lit
+        _isOpening = State(initialValue: !model.openingPlayed)
+    }
+
+    private var chosen: ConnectionKind { model.draft.kind }
+    /// The title and rows are there first; the mark writes itself in between them.
+    private var markAt: Double { isOpening ? Opening.mark : 0.1 }
+    /// The room (the faint light on the wall) is dark until the sign switches on.
+    @State private var isRoomLit = false
+
+    /// The first launch is choreographed so the eye always has exactly one thing to follow:
+    ///  1. the pen writes the mark alone in the dark (nothing else on screen, nothing else moving);
+    ///  2. the sign switches on, and its light spreads on the wall in the same moment;
+    ///  3. then the words, as one block (welcome + title, with the wordmark): the eye moves up once;
+    ///  4. then it reads down: the answers in a quick, even cascade, and last the bottom row.
+    /// Coming back to this screen, everything is simply there.
+    private enum Opening {
+        static let mark = 0.35
+        /// the sign's switch-on flicker starts 0.3 s before the write-in ends (ThreadMark)
+        static var lit: Double { mark + ThreadMark.openingDuration - 0.3 }
+        static var words: Double { lit - 0.05 }   // 0.35 s before the pen lifts (Kaan)
+        static var answers: Double { words + 0.35 }
+        static var bottom: Double { answers + 0.35 }
+    }
+
+    private var wordsAt: Double { isOpening ? Opening.words : 0.15 }
+    private var answersAt: Double { isOpening ? Opening.answers : 0.15 }
+    private var wordsEntrance: Entrance { Entrance(duration: 0.9, distance: 10, blur: 4, stagger: 0.06) }
+    private var answersEntrance: Entrance { Entrance(duration: 0.9, distance: 10, blur: 4, stagger: 0.07) }
+
+    var body: some View {
+        StepScaffold(model: model, showsWordmark: true, wordmarkLightsAt: nil,
+                     wordmarkDelay: isOpening ? Opening.words : 0,
+                     bottomDelay: isOpening ? Opening.bottom : 0.2, bottomEntrance: answersEntrance) {
+            VStack(alignment: .leading, spacing: 0) {
+                // one block: read together, arrives together
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("seni'ye hoş geldin.")
+                        .font(Typography.small)
+                        .foregroundStyle(Palette.mute)
+                    Title("Ekranını kiminle\npaylaşacaksın?", size: Self.isCompact ? 32 : 38)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                }
+                .padding(.top, Self.isCompact ? 8 : 28)
+                .rise(0, base: wordsAt, wordsEntrance)
+                VStack(spacing: 0) {
+                    Spacer(minLength: 8)
+                    mark
+                    Spacer(minLength: 8)
+                }
+                // the wall the sign hangs on, lit by it; reaches past the gap and fades out
+                .background {
+                    // the room stays dark until the sign switches on; then the tube's light
+                    // spreads on the wall in the same moment
+                    WallLight(isLit: isRoomLit || !isOpening) { wallSource }
+                        .padding(.horizontal, -28)
+                        .padding(.vertical, -40)
+                }
+                if isLit {
+                    litAnswers
+                } else {
+                VStack(spacing: 0) {
+                    // only seams between the answers (no frame around the list), and each one
+                    // fades out at both ends like light on the wall, so it divides without boxing
+                    ForEach(Array(ConnectionKind.allCases.enumerated()), id: \.element) { i, kind in
+                        VStack(spacing: 0) {
+                            if i > 0 { Seam() }
+                            row(kind)
+                        }
+                        .rise(i, base: answersAt, answersEntrance)
+                    }
+                }
+                .padding(.bottom, 16)
+                }
+            }
+        } aside: {
+            TextAction("Davet kodum ya da hesabım var") { isReturningPending = true }
+        } action: {
+            GoButton(action: model.goNext)
+        }
+        .onAppear { model.openingPlayed = true }
+        .confirmationDialog("", isPresented: $isReturningPending, titleVisibility: .hidden) {
+            Button("Davet kodum var") {
+                withAnimation(Motion.ease(0.5)) { model.isJoining = true }
+            }
+            Button("Hesabım var") { isSignInPending = true }
+            Button("Vazgeç", role: .cancel) {}
+        }
+        .sheet(isPresented: $isSignInPending) { SignInSheet(model: model) }
+    }
+
+    /// Mark width; the figure itself is about a third of it, so the heart stays small.
+    private static var markWidth: CGFloat { isCompact ? 270 : 340 }
+
+    /// iPhone SE / 8-size screens: the full layout doesn't fit, so everything tightens a little.
+    static var isCompact: Bool {
+        #if os(iOS)
+        UIScreen.main.bounds.height < 700
+        #else
+        false
+        #endif
+    }
+
+    private var mark: some View {
+        let width = Self.markWidth
+        let height = width / ThreadFigure.aspect
+        let dy = (210 - Self.figureCenterY(chosen.figure)) / 420 * height
+        let first = isOpening && switchCount == 0
+        // an overlay on a fixed-height spacer, so the mark never widens the page; the centered
+        // thread draws far past the frame and runs out at both screen edges
+        return Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .overlay {
+                ZStack {
+                    LightBurst(trigger: chosen)
+                        .offset(x: 40)   // LightBurst leans left for the old layout; bring it back to center
+                    // the tube stands a little off the wall: once lit, it casts a soft shadow below it
+                    ThreadStroke(chosen.figure, progress: 1, width: 6, span: .centered)
+                        .fill(Color.black)
+                        .blur(radius: 5)
+                        .opacity(0.6 * wallGlow)
+                        .frame(width: width, height: height)
+                        .offset(y: dy + 8)
+                    ThreadMark(chosen.figure,
+                               delay: first ? markAt : 0.1,
+                               duration: first ? ThreadMark.openingDuration : 1.55,
+                               width: 3.2,
+                               span: .centered,
+                               tube: true)
+                        .id(switchCount)
+                        .transition(.asymmetric(
+                            insertion: .identity,
+                            removal: .modifier(active: Dissolve(amount: 1), identity: Dissolve(amount: 0))))
+                        .frame(width: width, height: height)
+                        .offset(y: dy)
+                        .animation(.smooth(duration: 0.55), value: chosen)
+                }
+                .frame(width: width, height: height)
+            }
+            .parallax(-4)
+    }
+
+    /// The tube's light on the wall: a wide, soft copy of the stroke at the mark's exact place.
+    /// Waits for the pen to finish, then spreads slowly over the wall.
+    private var wallSource: some View {
+        let width = Self.markWidth
+        let height = width / ThreadFigure.aspect
+        let dy = (210 - Self.figureCenterY(chosen.figure)) / 420 * height
+        return ThreadStroke(chosen.figure, progress: 1, width: 24, span: .centered)
+            .fill(tint.glow.color.opacity(0.45))
+            .blur(radius: 14)
+            .frame(width: width, height: height)
+            .offset(y: dy)
+            .opacity(wallGlow)
+            .id(switchCount)
+            .transition(.opacity.animation(.easeOut(duration: 0.5)))
+            .task(id: switchCount) {
+                let first = isOpening && switchCount == 0
+                var reset = Transaction()
+                reset.disablesAnimations = true
+                withTransaction(reset) { wallGlow = 0 }
+                // the mark's write-in ends at delay + duration (see ThreadMark below)
+                let done = first ? markAt + ThreadMark.openingDuration : 0.1 + 1.55
+                // a little before the sign switches on, so the room warms up first
+                try? await Task.sleep(for: .seconds(done - 0.8))   // wall wakes 0.8 s before the pen lifts (Kaan)
+                guard !Task.isCancelled else { return }
+                isRoomLit = true
+                withAnimation(.easeOut(duration: 1.4)) { wallGlow = 1 }
+            }
+    }
+
+    // MARK: Lit answers
+
+    /// No lines, no boxes, no dots: the three answers are words on the same dark wall as the sign.
+    /// The chosen one is switched on (full ink, a faint neon reflection, its promise underneath)
+    /// and the pen that wrote the mark underlines it; the others stay switched off.
+    /// The underline is the last stroke of the opening, so the screen ends on the user's choice.
+    private var litAnswers: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(ConnectionKind.allCases.enumerated()), id: \.element) { i, kind in
+                litRow(kind)
+                    .rise(i, base: answersAt, answersEntrance)
+            }
+        }
+        .padding(.bottom, Self.isCompact ? 6 : 14)
+    }
+
+    private func litRow(_ kind: ConnectionKind) -> some View {
+        let isChosen = kind == chosen
+        let first = isOpening && switchCount == 0
+        // on the first launch the pen underlines once the answers have settled
+        let penAt = first ? answersAt + Double(ConnectionKind.allCases.count) * 0.07 + 0.55 : 0.12
+        return Button {
+            guard !isChosen else { return }
+            switchCount += 1
+            withAnimation(.smooth(duration: 0.5)) { model.choose(kind) }
+        } label: {
+            VStack(alignment: .leading, spacing: Self.isCompact ? 9 : 11) {
+                Text(Self.title(kind))
+                    .font(Typography.serif(Self.isCompact ? 26 : 28))
+                    .tracking(-0.5)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .foregroundStyle(Palette.ink)
+                    .opacity(isChosen ? 1 : 0.32)
+                    // the lit word throws a little of the sign's light around it
+                    .shadow(color: tint.glow.color.opacity(isChosen ? 0.28 : 0), radius: 12)
+                    .overlay(alignment: .bottomLeading) {
+                        PenUnderline(isOn: isChosen, delay: penAt)
+                            .alignmentGuide(.bottom) { d in d[.top] - 3 }
+                    }
+                Text(Self.detail(kind))
+                    .font(Typography.small)
+                    .foregroundStyle(Palette.mute)
+                    .opacity(isChosen ? 1 : 0)
+                    .blur(radius: isChosen ? 0 : 3)
+                    .offset(y: isChosen ? 0 : -4)
+            }
+            .animation(.easeOut(duration: 0.45).delay(isChosen ? 0.12 : 0), value: isChosen)
+            .padding(.vertical, Self.isCompact ? 7 : 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .sensoryFeedback(.selection, trigger: isChosen) { _, now in now }
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+
+    /// Vertical middle of each figure's drawing in the 900 × 420 design space.
+    private static func figureCenterY(_ figure: ThreadFigure) -> CGFloat {
+        switch figure {
+        case .heart: 246
+        case .rings: 270
+        case .loops: 290
+        }
+    }
+
+    private func row(_ kind: ConnectionKind) -> some View {
+        let isChosen = kind == chosen
+        return Button {
+            guard !isChosen else { return }
+            switchCount += 1
+            withAnimation(.smooth(duration: 0.5)) { model.choose(kind) }
+        } label: {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(Self.title(kind))
+                        .font(Typography.serif(26))
+                        .tracking(-0.5)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .foregroundStyle(Palette.ink)
+                    Text(Self.detail(kind))
+                        .font(Typography.small)
+                        .foregroundStyle(Palette.mute)
+                }
+                .opacity(isChosen ? 1 : 0.4)
+                Spacer(minLength: 0)
+                SelectionDot(isOn: isChosen)
+            }
+            .padding(.vertical, Self.isCompact ? 11 : 17)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .sensoryFeedback(.selection, trigger: isChosen) { _, now in now }
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+
+    static func title(_ kind: ConnectionKind) -> LocalizedStringKey {
+        switch kind {
+        case .love: "Sevgilimle."
+        case .bff: "Arkadaşımla."
+        case .crew: "Arkadaş grubumla."
+        }
+    }
+
+    static func detail(_ kind: ConnectionKind) -> LocalizedStringKey {
+        switch kind {
+        case .love: "Sadece ikiniz."
+        case .bff: "En yakın arkadaşın."
+        case .crew: "6 kişiye kadar."
+        }
+    }
+}
+
+
+/// A short neon line the pen draws under the chosen answer, left to right, with a bright tip
+/// that fades as the pen lifts. Switching away, the line just goes out.
+private struct PenUnderline: View {
+    let isOn: Bool
+    let delay: Double
+    @Environment(\.neonTint) private var tint
+    @State private var drawn: CGFloat = 0
+    @State private var isShown = false
+    @State private var tip: Double = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width * drawn
+            ZStack(alignment: .leading) {
+                // pink like the sign (a white line read as a link underline)
+                Capsule().fill(tint.bloom.color).frame(width: w, height: 4).blur(radius: 4).opacity(0.7)
+                Capsule().fill(tint.glow.color).frame(width: w, height: 1.4)
+                Circle().fill(tint.core.color)
+                    .frame(width: 4, height: 4)
+                    .shadow(color: tint.glow.color, radius: 5)
+                    .offset(x: w - 2)
+                    .opacity(tip)
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: 6)
+        .opacity(isShown ? 1 : 0)
+        .allowsHitTesting(false)
+        .task(id: isOn) {
+            if isOn {
+                var reset = Transaction()
+                reset.disablesAnimations = true
+                withTransaction(reset) { drawn = 0; tip = 0; isShown = true }
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.15)) { tip = 1 }
+                withAnimation(.timingCurve(0.55, 0, 0.25, 1, duration: 0.75)) { drawn = 1 }
+                try? await Task.sleep(for: .seconds(0.6))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.5)) { tip = 0 }
+            } else {
+                withAnimation(.easeOut(duration: 0.3)) { isShown = false; tip = 0 }
+            }
+        }
+    }
+}
+
+
+/// A divider that is brightest in the middle of the text column and fades to nothing at both ends.
+private struct Seam: View {
+    var body: some View {
+        LinearGradient(stops: [
+            .init(color: Palette.hairline.opacity(0), location: 0),
+            .init(color: Palette.hairline, location: 0.25),
+            .init(color: Palette.hairline, location: 0.55),
+            .init(color: Palette.hairline.opacity(0), location: 1),
+        ], startPoint: .leading, endPoint: .trailing)
+        .frame(height: 0.75)
+    }
+}

@@ -20,6 +20,15 @@ public final class WakeAlarmService {
 
     public var isAuthorized: Bool { manager.authorizationState == .authorized }
 
+    /// For the setup guide.
+    public var permission: SetupFacts.Permission {
+        switch manager.authorizationState {
+        case .authorized: .granted
+        case .denied: .denied
+        default: .notAsked
+        }
+    }
+
     /// Shows the alarm permission prompt the first time.
     public func requestAuthorization() async -> Bool {
         let state = (try? await manager.requestAuthorization()) ?? .denied

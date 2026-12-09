@@ -30,9 +30,6 @@ seni, sevdiğin insanlar hep ana ekranında olsun diye var.
 Ne yaptığını gör
 Evde mi, yolda mı, uyuyor mu? Widget'ın kendiliğinden güncellenir. Eve vardığında haberin olur.
 
-Özlediğini hissettir
-Tek dokunuş, yazmadan. Widget'tan bile.
-
 Her günü sayın
 Kaç gündür birliktesiniz, kavuşmaya kaç gün kaldı, aranızda kaç km var. Bir de “Tuvalet ligi”: kim önde?
 
@@ -42,7 +39,7 @@ Gizliliğin önce gelir: tam konumun asla paylaşılmaz. Sadece “Evde / Dışa
 
 Abonelik: 3 gün ücretsiz, sonra aylık ya da yıllık. Tek abonelik herkesi kapsar: sevgilini, arkadaşını ya da bütün grubu. İstediğin an App Store ayarlarından iptal edebilirsin.
 
-**Keywords (100):** widget,sevgili,çift,uzak mesafe,özledim,arkadaş,konum,durum,gün sayacı,ana ekran,ilişki,bff
+**Keywords (100):** widget,sevgili,çift,uzak mesafe,arkadaş,konum,durum,gün sayacı,ana ekran,ilişki,bff
 **Category:** Lifestyle (secondary: Social Networking)
 **Age rating:** 12+ (no objectionable content; user-generated names only between invited people)
 

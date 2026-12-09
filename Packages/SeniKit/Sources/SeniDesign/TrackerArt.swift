@@ -7,6 +7,7 @@ import SwiftUI
 public struct TrackerArt: View {
     public enum Motif: Sendable {
         case calendar, letter, hourglass, puff, swirl, pins, footsteps, coffee, tulip, moon, clock, voice, receipt, tally, pen
+        case dumbbell, lamp, book, sunrise, glass, dishes, dinner, morning
     }
 
     let motif: Motif
@@ -38,6 +39,14 @@ public struct TrackerArt: View {
         case "late": .clock
         case "voice": .voice
         case "bill": .receipt
+        case "gym": .dumbbell
+        case "study": .lamp
+        case "read": .book
+        case "early": .sunrise
+        case "water": .glass
+        case "dishes": .dishes
+        case "dinner": .dinner
+        case "morning": .morning
         default:
             switch tracker.style {
             case .daysSince: .calendar
@@ -45,6 +54,7 @@ public struct TrackerArt: View {
             case .versus: .tally
             case .distance: .pins
             case .steps: .footsteps
+            case .goal: .tally
             }
         }
     }
@@ -70,6 +80,14 @@ public struct TrackerArt: View {
             case .receipt: d.receipt(warm)
             case .tally: d.tally(neon)
             case .pen: d.pen(neon)
+            case .dumbbell: d.dumbbell(neon)
+            case .lamp: d.lamp(warm)
+            case .book: d.book(neon)
+            case .sunrise: d.sunrise(warm)
+            case .glass: d.glass(neon)
+            case .dishes: d.dishes(neon)
+            case .dinner: d.dinner(warm)
+            case .morning: d.morning(warm)
             }
         }
         .aspectRatio(150.0 / 88.0, contentMode: .fit)
@@ -382,5 +400,158 @@ private struct Drawing {
         line.move(to: p(55, 76))
         line.addCurve(to: p(124, 72), control1: p(80, 82), control2: p(100, 64))
         light(line, a, stroke: true)
+    }
+
+    // MARK: Goals
+
+    /// A dumbbell on the floor line, its grip lit.
+    func dumbbell(_ a: Accent) {
+        var l = Path()
+        l.move(to: p(34, 76)); l.addLine(to: p(116, 76))
+        for x in [44.0, 96.0] {
+            l.addRoundedRect(in: CGRect(origin: p(CGFloat(x), 30), size: CGSize(width: 10 * k, height: 36 * k)),
+                             cornerSize: CGSize(width: 3 * k, height: 3 * k))
+        }
+        for x in [36.0, 106.0] {
+            l.addRoundedRect(in: CGRect(origin: p(CGFloat(x), 38), size: CGSize(width: 8 * k, height: 20 * k)),
+                             cornerSize: CGSize(width: 2.5 * k, height: 2.5 * k))
+        }
+        ink(l)
+        var grip = Path()
+        grip.move(to: p(56, 48)); grip.addLine(to: p(94, 48))
+        light(grip, a, stroke: true)
+    }
+
+    /// A desk lamp leaning over, its bulb glowing warm.
+    func lamp(_ a: Accent) {
+        var l = Path()
+        l.move(to: p(46, 78)); l.addLine(to: p(78, 78))
+        l.move(to: p(62, 78)); l.addLine(to: p(56, 50)); l.addLine(to: p(82, 26))
+        l.move(to: p(78, 18)); l.addLine(to: p(104, 40)); l.addLine(to: p(94, 46)); l.addLine(to: p(72, 26)); l.closeSubpath()
+        ink(l)
+        light(circle(p(97, 49), 4.2 * k), a)
+        var beam = Path()
+        beam.move(to: p(92, 58)); beam.addLine(to: p(88, 66))
+        beam.move(to: p(102, 58)); beam.addLine(to: p(106, 66))
+        light(beam, a, stroke: true)
+    }
+
+    /// An open book, a ribbon of light down its middle.
+    func book(_ a: Accent) {
+        var l = Path()
+        l.move(to: p(75, 26))
+        l.addCurve(to: p(36, 24), control1: p(64, 18), control2: p(48, 18))
+        l.addLine(to: p(36, 70))
+        l.addCurve(to: p(75, 72), control1: p(48, 64), control2: p(64, 64))
+        l.addCurve(to: p(114, 70), control1: p(86, 64), control2: p(102, 64))
+        l.addLine(to: p(114, 24))
+        l.addCurve(to: p(75, 26), control1: p(102, 18), control2: p(86, 18))
+        l.move(to: p(75, 26)); l.addLine(to: p(75, 72))
+        for y in [34.0, 42.0, 50.0] {
+            l.move(to: p(46, CGFloat(y))); l.addLine(to: p(66, CGFloat(y) - 1))
+            l.move(to: p(84, CGFloat(y) - 1)); l.addLine(to: p(104, CGFloat(y)))
+        }
+        ink(l)
+        var ribbon = Path()
+        ribbon.move(to: p(80, 70)); ribbon.addLine(to: p(80, 82)); ribbon.addLine(to: p(83, 78)); ribbon.addLine(to: p(86, 82)); ribbon.addLine(to: p(86, 68))
+        light(ribbon, a, stroke: true)
+    }
+
+    /// The sun half over the horizon, warm.
+    func sunrise(_ a: Accent) {
+        var l = Path()
+        l.move(to: p(30, 66)); l.addLine(to: p(120, 66))
+        l.move(to: p(46, 76)); l.addLine(to: p(104, 76))
+        for ang in stride(from: 200.0, through: 340.0, by: 35.0) {
+            let r = ang * .pi / 180
+            let c = p(75, 66)
+            l.move(to: CGPoint(x: c.x + cos(r) * 26 * k, y: c.y + sin(r) * 26 * k))
+            l.addLine(to: CGPoint(x: c.x + cos(r) * 36 * k, y: c.y + sin(r) * 36 * k))
+        }
+        ink(l)
+        var sun = Path()
+        sun.addArc(center: p(75, 66), radius: 17 * k, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+        sun.closeSubpath()
+        light(sun, a)
+    }
+
+    /// Bulaşık: three plates stacked, soap bubbles rising off them.
+    func dishes(_ a: Accent) {
+        var l = Path()
+        l.move(to: p(40, 76)); l.addLine(to: p(110, 76))
+        for y in [70.0, 61.0, 52.0] {
+            let y = CGFloat(y)
+            l.move(to: p(46, y)); l.addQuadCurve(to: p(104, y), control: p(75, y + 9))
+            l.addLine(to: p(46, y))
+        }
+        ink(l)
+        var bubbles = Path()
+        bubbles.addPath(circle(p(90, 36), 6 * k))
+        bubbles.addPath(circle(p(103, 22), 4 * k))
+        bubbles.addPath(circle(p(80, 20), 3 * k))
+        light(bubbles, a, stroke: true)
+    }
+
+    /// Ne yesek: a plate between a fork and a knife, a question lit on it.
+    func dinner(_ a: Accent) {
+        var l = Path()
+        l.addPath(circle(p(75, 46), 26 * k))
+        // fork
+        l.move(to: p(34, 78)); l.addLine(to: p(34, 36))
+        l.move(to: p(28, 14)); l.addLine(to: p(28, 30)); l.addQuadCurve(to: p(40, 30), control: p(34, 40))
+        l.addLine(to: p(40, 14))
+        l.move(to: p(34, 14)); l.addLine(to: p(34, 30))
+        // knife
+        l.move(to: p(116, 78)); l.addLine(to: p(116, 14))
+        l.addQuadCurve(to: p(116, 46), control: p(126, 30))
+        ink(l)
+        var q = Path()
+        q.move(to: p(68, 40)); q.addQuadCurve(to: p(75, 33), control: p(68, 33))
+        q.addQuadCurve(to: p(82, 40), control: p(82, 33))
+        q.addQuadCurve(to: p(75, 48), control: p(82, 45))
+        q.addLine(to: p(75, 52))
+        q.addPath(circle(p(75, 59), 1.2 * k))
+        light(q, a, stroke: true)
+    }
+
+    /// Günaydın: a message bubble with the morning sun in it.
+    func morning(_ a: Accent) {
+        var l = Path()
+        l.addRoundedRect(in: CGRect(origin: p(40, 14), size: CGSize(width: 70 * k, height: 48 * k)),
+                         cornerSize: CGSize(width: 12 * k, height: 12 * k))
+        l.move(to: p(54, 62)); l.addLine(to: p(48, 76)); l.addLine(to: p(66, 62))
+        ink(l)
+        var sun = Path()
+        sun.addArc(center: p(75, 46), radius: 10 * k, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+        sun.closeSubpath()
+        light(sun, a)
+        var rays = Path()
+        for ang in stride(from: 205.0, through: 335.0, by: 32.5) {
+            let r = ang * .pi / 180
+            let c = p(75, 46)
+            rays.move(to: CGPoint(x: c.x + cos(r) * 15 * k, y: c.y + sin(r) * 15 * k))
+            rays.addLine(to: CGPoint(x: c.x + cos(r) * 21 * k, y: c.y + sin(r) * 21 * k))
+        }
+        light(rays, a, stroke: true)
+    }
+
+    /// A glass, the water in it lit.
+    func glass(_ a: Accent) {
+        var l = Path()
+        l.move(to: p(56, 14)); l.addLine(to: p(62, 78)); l.addLine(to: p(88, 78)); l.addLine(to: p(94, 14))
+        ink(l)
+        var water = Path()
+        water.move(to: p(58.6, 40))
+        water.addQuadCurve(to: p(75, 40), control: p(66, 36))
+        water.addQuadCurve(to: p(91.4, 40), control: p(84, 44))
+        water.addLine(to: p(88, 76)); water.addLine(to: p(62, 76)); water.closeSubpath()
+        var c = ctx
+        if let glow = a.glow { c.addFilter(.shadow(color: glow, radius: 5)) }
+        c.fill(water, with: .color(a.fill.opacity(0.28)))
+        var surface = Path()
+        surface.move(to: p(58.6, 40))
+        surface.addQuadCurve(to: p(75, 40), control: p(66, 36))
+        surface.addQuadCurve(to: p(91.4, 40), control: p(84, 44))
+        light(surface, a, stroke: true)
     }
 }

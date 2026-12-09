@@ -7,7 +7,6 @@ import SeniDesign
 /// Every kind- and name-dependent sentence on the home screen.
 enum HomeCopy {
     static func title(_ s: CornerSnapshot) -> String {
-        if s.kind == .crew { return s.name?.isEmpty == false ? s.name! : String(localized: "Grubumuz") }
         let me = first(s.myself?.name ?? "")
         if let other = s.partner?.name { return "\(me) & \(first(other))" }
         if let waiting = DraftStore().load()?.otherName.trimmingCharacters(in: .whitespacesAndNewlines), !waiting.isEmpty {
@@ -23,11 +22,7 @@ enum HomeCopy {
 
     /// The caption on the days tile.
     static func daysCaption(_ kind: ConnectionKind) -> String {
-        switch kind {
-        case .love: String(localized: "Birlikte")
-        case .bff: String(localized: "Arkadaşlık")
-        case .crew: String(localized: "Bir arada")
-        }
+        String(localized: "Birlikte")
     }
 
     /// Under the big day count: "14 Ekim 2025'ten beri", or "3 yıl 85 gün" once it's past a year.
@@ -42,52 +37,7 @@ enum HomeCopy {
     }
 
     static func countdownCaption(_ kind: ConnectionKind) -> String {
-        kind == .love ? String(localized: "Kavuşmaya") : String(localized: "Buluşmaya")
-    }
-
-    /// What the heart does, as a verb on its tile.
-    static func heartVerb(_ kind: ConnectionKind) -> String {
-        switch kind {
-        case .love: String(localized: "Özledim")
-        case .bff: String(localized: "Dürt")
-        case .crew: String(localized: "Herkesi çağır")
-        }
-    }
-
-    static func heartHint(_ kind: ConnectionKind) -> String {
-        switch kind {
-        case .love, .bff: String(localized: "basılı tut: kalp atışı")
-        case .crew: String(localized: "dokun, herkese gitsin")
-        }
-    }
-
-    static func heartSent(_ kind: ConnectionKind, heartbeat: Bool) -> String {
-        if heartbeat { return String(localized: "kalbin gitti") }
-        switch kind {
-        case .love: return String(localized: "özlediğini biliyor")
-        case .bff: return String(localized: "dürtüldü")
-        case .crew: return String(localized: "herkes çağrıldı")
-        }
-    }
-
-    /// "Ece seni özledi" (the time goes on its own line).
-    static func nudgeLine(_ n: CornerSnapshot.Nudge, from name: String) -> String {
-        switch n.kind {
-        case "miss": String(localized: "\(name) seni özledi")
-        case "poke": String(localized: "\(name) seni dürttü")
-        case "beat": String(localized: "\(name) kalp atışını gönderdi")
-        default: String(localized: "\(name) herkesi çağırdı")
-        }
-    }
-
-    static func lastNudge(_ n: CornerSnapshot.Nudge, from name: String, now: Date) -> String {
-        let when = ago(n.at, now: now)
-        switch n.kind {
-        case "miss": return String(localized: "\(name) seni özledi · \(when)")
-        case "poke": return String(localized: "\(name) seni dürttü · \(when)")
-        case "beat": return String(localized: "\(name) kalp atışını gönderdi · \(when)")
-        default: return String(localized: "\(name) herkesi çağırdı · \(when)")
-        }
+        String(localized: "Kavuşmaya")
     }
 
     /// "12 dk'dır yolda · otomatik · pil %42 · 348 km"
@@ -131,7 +81,6 @@ enum HomeCopy {
 
     /// "Arda'yı bekliyoruz." with the name typed during onboarding (kept on this phone only).
     static func waitingTitle(_ s: CornerSnapshot) -> String {
-        if s.kind == .crew { return String(localized: "Grubunu bekliyoruz.") }
         if let other = DraftStore().load()?.otherName.trimmingCharacters(in: .whitespacesAndNewlines), !other.isEmpty {
             return TurkishSuffix.accusative(other) + " " + String(localized: "bekliyoruz.")
         }
@@ -140,10 +89,6 @@ enum HomeCopy {
 
     static func shareMessage(_ s: CornerSnapshot) -> String {
         let key = InviteCode.display(s.inviteCode)
-        if s.kind == .crew {
-            let group = s.name?.isEmpty == false ? s.name! : String(localized: "Grubumuz")
-            return String(localized: "seni'de \(group) seni bekliyor. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu anahtarı yaz: \(key)")
-        }
         return String(localized: "seni'de seni bekliyorum. Uygulamayı indir, \"Davet kodum var\"a dokun ve şu anahtarı yaz: \(key)")
     }
 

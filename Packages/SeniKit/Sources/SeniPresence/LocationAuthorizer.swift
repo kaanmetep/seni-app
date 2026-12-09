@@ -33,6 +33,9 @@ final class LocationAuthorizer: NSObject, CLLocationManagerDelegate {
 
     var access: LocationAccess { LocationAccess(manager.authorizationStatus) }
 
+    /// "Tam Konum". Without it iOS blurs positions to kilometers and the home circle can't work.
+    var isPrecise: Bool { manager.accuracyAuthorization == .fullAccuracy }
+
     func requestWhenInUse() async -> LocationAccess {
         guard access == .notAsked else { return access }
         return await withCheckedContinuation { c in

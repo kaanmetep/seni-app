@@ -6,13 +6,15 @@ import SeniCore
 /// background wake such as a geofence event), so the engine also asks for the latest sample.
 @MainActor
 public final class MotionActivityReader {
-    public enum Access: Equatable, Sendable { case notAsked, allowed, denied, unavailable }
+    /// `restricted` = Fitness Tracking is off phone-wide (Gizlilik › Hareket ve Fitness), not just for seni.
+    public enum Access: Equatable, Sendable { case notAsked, allowed, denied, restricted, unavailable }
 
     public static var access: Access {
         guard CMMotionActivityManager.isActivityAvailable() else { return .unavailable }
         switch CMMotionActivityManager.authorizationStatus() {
         case .authorized: return .allowed
-        case .denied, .restricted: return .denied
+        case .denied: return .denied
+        case .restricted: return .restricted
         default: return .notAsked
         }
     }

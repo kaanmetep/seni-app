@@ -16,8 +16,7 @@ final class CloudTests: XCTestCase {
      ],
      "trackers":[{"id":"poop","title":"Tuvalet ligi","style":"versus","isCustom":false,
                   "counts":{"0b0b0b0b-0000-4000-8000-000000000001":3,"0b0b0b0b-0000-4000-8000-000000000002":5}},
-                 {"id":"distance","title":"Aranızda kaç km","style":"distance","isCustom":false,"counts":{}}],
-     "lastNudge":{"from":"0b0b0b0b-0000-4000-8000-000000000002","kind":"miss","at":"2026-11-30T07:40:53.887383+00:00"}}
+                 {"id":"distance","title":"Aranızda kaç km","style":"distance","isCustom":false,"counts":{}}]}
     """
 
     func testDecodesServerSnapshot() throws {
@@ -32,7 +31,6 @@ final class CloudTests: XCTestCase {
         XCTAssertEqual(s.partner?.status?.steps, 5320)
         XCTAssertEqual(s.trackers.first?.count(for: s.me), 3)
         XCTAssertEqual(s.trackers.first?.count(for: s.partner!.id), 5)
-        XCTAssertEqual(s.lastNudge?.kind, "miss")
         XCTAssertFalse(s.isWaitingForOthers)
         XCTAssertTrue(s.isFull)
         XCTAssertNotNil(s.premiumUntil)
@@ -68,8 +66,7 @@ final class CloudTests: XCTestCase {
         s.members.removeLast()
         XCTAssertTrue(s.isWaitingForOthers)
         XCTAssertNil(s.partner)
-        s.kind = .crew
-        XCTAssertEqual(s.capacity, 6)
+        XCTAssertEqual(s.capacity, 2)
         XCTAssertFalse(s.isFull)
     }
 
@@ -83,7 +80,7 @@ final class CloudTests: XCTestCase {
     }
 
     func testCatalogMatchesBackendStyles() {
-        let allowed: Set<String> = ["daysSince", "daysUntil", "versus", "distance", "steps"]
+        let allowed: Set<String> = ["daysSince", "daysUntil", "versus", "distance", "steps", "goal"]  // = trackers_style_check (0008)
         for kind in ConnectionKind.allCases {
             for t in TrackerCatalog.suggestions(for: kind) {
                 XCTAssertTrue(allowed.contains(t.style.rawValue), t.id)

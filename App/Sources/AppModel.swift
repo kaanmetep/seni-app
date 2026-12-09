@@ -53,7 +53,15 @@ final class AppModel {
         if let i = args.firstIndex(of: "-seniFixture"), i + 1 < args.count {
             let name = args[i + 1]
             corner.loadFixture(name == "locked" ? "pair" : name)
-            return route(to: name == "locked" ? .locked : .home)
+            route(to: name == "locked" ? .locked : .home)
+            // `-seniSetup` (first run, everything picked) or `-seniSetup review`: the setup guide
+            if let j = args.firstIndex(of: "-seniSetup") {
+                // `-seniSetup widget` (any step name) opens straight on that page
+                let next = j + 1 < args.count ? args[j + 1] : ""
+                corner.setup = SetupRequest(shares: Set(LiveShare.allCases), mode: next == "review" ? .review : .firstRun,
+                                            startAt: SetupStep(rawValue: next))
+            }
+            return
         }
         if args.contains("-seniSignOut") {
             await cloud.signOut()
@@ -69,7 +77,9 @@ final class AppModel {
     }
 
     /// Re-reads the corner and routes. Offline with a cached corner still opens the app.
-    func reload() async {
+    /// `beforeHome` runs right before the switch to home (only if it goes to home), so whatever
+    /// it sets (the first-run setup guide) is already there when home appears.
+    func reload(beforeHome: (() -> Void)? = nil) async {
         #if DEBUG
         if corner.isFixture { return }
         #endif
@@ -78,7 +88,9 @@ final class AppModel {
         guard let snap = corner.snapshot else { return route(to: .onboarding) }
         await subs.refreshEntitlement()
         if let until = subs.activeUntil, until > (snap.premiumUntil ?? .distantPast) { await pushPremium(until) }
-        route(to: isEntitled ? .home : .locked)
+        let next: Phase = isEntitled ? .home : .locked
+        if next == .home { beforeHome?() }
+        route(to: next)
         if phase == .home { await afterHome() }
     }
 
@@ -90,6 +102,8 @@ final class AppModel {
         DraftStore().reset()
         if account {
             PresenceEngine.shared.reset()
+            LiveShare.forget()
+            SetupModel.forgetLocal()
             let defaults = UserDefaults.standard
             defaults.removeObject(forKey: SharedSettings.shareDistanceKey)
             defaults.removeObject(forKey: SharedSettings.shareStepsKey)
@@ -109,14 +123,16 @@ final class AppModel {
     }
 
     /// Called by onboarding once the user is in a corner (created or joined).
+    /// The setup guide (notifications + what was picked under "Şu an.", one page each) takes the
+    /// screen at once, in place of home (Kaan: it used to arrive 2-3 s late, after a glimpse of home).
     func onboardingFinished() async {
-        await reload()
-        guard phase == .home else { return }
         let settings = await UNUserNotificationCenter.current().notificationSettings()
-        guard settings.authorizationStatus == .notDetermined else { return }
-        corner.onAllowNotifications = { [weak self] in Task { await self?.askForNotifications() } }
-        try? await Task.sleep(for: .seconds(1.6))   // let home arrive first
-        corner.asksForNotifications = true
+        await reload { [corner] in
+            let pending = LiveShare.takePending()
+            let shares = LiveShare.chosen() ?? Set(pending)
+            guard !pending.isEmpty || settings.authorizationStatus == .notDetermined else { return }
+            corner.setup = SetupRequest(shares: shares)
+        }
     }
 
     func unlocked() async {
@@ -151,14 +167,6 @@ final class AppModel {
 
     // MARK: Notifications
 
-    func askForNotifications() async {
-        let center = UNUserNotificationCenter.current()
-        let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
-        #if canImport(UIKit)
-        if granted { UIApplication.shared.registerForRemoteNotifications() }
-        #endif
-    }
-
     func registerPushIfAllowed() async {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         #if canImport(UIKit)
@@ -166,7 +174,19 @@ final class AppModel {
         #endif
     }
 
+    func didFailToRegister(_ error: Error) {
+        corner.pushRegistered = false
+        SetupLog().add("push kaydı başarısız: \(error.localizedDescription)")
+    }
+
+    /// The 21:00 "Evde misin?" reminder from the setup guide: straight to the home step.
+    func openSetupHome() {
+        guard phase == .home else { return }
+        corner.setup = SetupRequest(shares: [.place], startAt: .home)
+    }
+
     func didRegister(token: Data) {
+        corner.pushRegistered = true
         let hex = token.map { String(format: "%02x", $0) }.joined()
         #if DEBUG
         let sandbox = true
@@ -194,6 +214,7 @@ extension SeniCloud {
     /// Mirrors the resolved on-device status (never coordinates) to the corner.
     func syncPresence(_ status: PresenceStatus) async {
         try? await setStatus(status.state, source: status.source, since: status.since,
-                             battery: status.batteryLevel, charging: status.isCharging, nextAlarm: status.nextAlarm)
+                             battery: LiveShare.sharesBattery() ? status.batteryLevel : nil,
+                             charging: LiveShare.sharesBattery() ? status.isCharging : nil, nextAlarm: status.nextAlarm)
     }
 }

@@ -113,7 +113,6 @@ struct JoinFlow: View {
                 return
             }
             focus = nil
-            withAnimation(.smooth(duration: 0.6)) { model.wheelPosition = CGFloat(found.kind.wheelIndex) }
             withAnimation(Motion.ease(0.5)) { peek = found }
             try? await Task.sleep(for: .milliseconds(700))
             focus = .name
@@ -204,9 +203,6 @@ struct JoinFlow: View {
     }
 
     static func waitingTitle(_ peek: SeniCloud.InvitePeek) -> String {
-        if peek.kind == .crew, let group = peek.name, !group.isEmpty {
-            return String(localized: "\(group)\nseni bekliyor.")
-        }
         if let host = peek.host, !host.isEmpty {
             return String(localized: "\(host)\nseni bekliyor.")
         }

@@ -238,6 +238,14 @@ public extension SeniCloud {
         return Int(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
     }
 
+    /// Marks / unmarks one of my days on a goal. Returns whether it is marked now.
+    @discardableResult
+    func toggleGoalDay(_ corner: UUID, tracker: String, day: Date) async throws -> Bool {
+        let data = try await rpc("toggle_goal_day", ["p_corner": corner.uuidString, "p_tracker": tracker,
+                                                     "p_day": GoalWeek.key(day)])
+        return String(decoding: data, as: UTF8.self).contains("true")
+    }
+
     func setStatus(_ state: PresenceState, source: PresenceSource, since: Date? = nil, battery: Double? = nil,
                    charging: Bool? = nil, nextAlarm: Date? = nil) async throws {
         try await rpc("set_status", [
@@ -258,7 +266,13 @@ public extension SeniCloud {
 
     func clearLocation() async throws { try await rpc("clear_location") }
 
-    func sendNudge(_ corner: UUID, kind: String) async throws { try await rpc("send_nudge", ["p_corner": corner.uuidString, "p_kind": kind]) }
+    /// "Bize yaz": the message plus a technical summary the app gathered (never coordinates).
+    @discardableResult
+    func sendSupport(topic: String, message: String, diagnostics: [String: Any]) async throws -> Int {
+        let data = try await rpc("send_support", ["p_topic": topic, "p_message": message, "p_diagnostics": diagnostics])
+        return Int(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+    }
+
 
     func setPushToken(_ token: String, sandbox: Bool) async throws {
         try await rpc("set_push_token", ["p_token": token, "p_sandbox": sandbox])

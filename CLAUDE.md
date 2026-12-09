@@ -15,7 +15,7 @@ App/                             The app shell. Thin: launch + routing only.
   Resources/Assets.xcassets      App icon, launch color, accent color.
 Packages/SeniKit/                Everything else, as a local Swift package with one target per layer.
   Sources/SeniCore/              Models + logic. No SwiftUI. Will be shared with the widget extension.
-    ConnectionKind.swift         love / bff / crew (who the corner is with).
+    ConnectionKind.swift         love only in v1 (bff/crew removed 2026-12-08; how to bring them back is in the file, old screens in docs/friend-modes/).
     Tracker.swift                Things counted together + the per-kind catalog shown in onboarding.
     OnboardingDraft.swift        Onboarding answers + invite code helpers.
     DraftStore.swift             Local persistence (UserDefaults; switch to App Group suite for widgets).
@@ -43,6 +43,7 @@ Packages/SeniKit/                Everything else, as a local Swift package with 
     PhraseReveal.swift           A sentence arriving word group by word group at reading pace (+ timing, FlowLayout).
     PhoneMock.swift              Line-language iPhone (titanium edge, island, status bar, tinted wallpaper); screen laid out at 393×852 and scaled.
     WidgetPieces.swift           In-app renderings of widgets (StatusTile, PairWidget, NumberWidget).
+    GroupSketch.swift            The 4 groups' line drawings for home cards (copied from onboarding GroupDecor; TODO merge).
     Tile.swift                   Tiles (post-paywall language): TileSurface (soft surface lit from above, optional tint glow),
                                  `.tile()`, TileCaption, TileChip, TilePressStyle, RoundIconButton.
     Resources/                   Fonts (OFL) + grain.png.
@@ -60,18 +61,31 @@ Packages/SeniKit/                Everything else, as a local Swift package with 
     OnboardingModel.swift        @Observable state; saves the draft on every change.
     OnboardingCopy.swift         All kind/name-dependent sentences.
     StepScaffold.swift           Shared layout: top bar, content, bottom row (note + forward button).
-    Steps/                       One file per screen: Who, Hero, Trackers, About, Preview, (paywall injected), Save, Invite, SignInSheet.
+    Steps/                       One file per screen: Welcome (first screen), Groups, Preview, (paywall injected), About, Save, Invite, SignInSheet.
     JoinFlow.swift               "Davet kodum var": key → "Kaan seni bekliyor." → name → Apple → joined.
     AppleSignIn.swift            Sign in with Apple button + nonce; DEBUG `-seniTestUser email pw` uses a test account.
   Sources/SeniHome/              Everything after onboarding (no "köşe" in the UI; code still says corner).
-    HomeView.swift               Bento home: header (names, date, settings button) → hero tile → small tiles paired in
-                                 order (lone last one goes wide) → "Sayaçları düzenle". Owns every sheet.
-    HomeTiles.swift              PartnerTile, CrewTile (people grid + free seat), InviteTile (waiting), MeTile, HeartTile
-                                 (tap = özledim/dürt/çağır, hold 0.55 s = kalp atışı), DaysTile, CountdownTile, VersusTile
+    HomeView.swift               Home = header → 4 long low GroupCards (Şu an./Sayılar./Hedefler./Ligler.) → HomeHeart.
+                                 Card opens GroupDetailSheet (the old bento tiles live there). Owns sheets + ArrivalView cover.
+    HomeGroups.swift             GroupCard, GroupSummary (card lines), GroupDetailSheet. (No özledim/heart: removed 2026-12-08; nudges table/RPC still on the server, unused.)
+    ArrivalView.swift            "Ece geldi." full screen when a new member appears in the snapshot (CornerModel.arrived).
+    HomeTiles.swift              PartnerTile, CrewTile (people grid + free seat), InviteTile (waiting), MeTile,
+                                 DaysTile, CountdownTile, VersusTile
                                  (tap +1 / hold −1), DistanceTile, StepsTile (one-tap "Paylaş").
     Sheets.swift                 SheetHeader, `.seniSheet()`, StatusPicker, DatePickSheet.
     SettingsView.swift           Profile tile + grouped tile rows; TextEditSheet, AlarmSheet, TrackerEditor.
     CornerModel.swift            Live snapshot + all actions (optimistic). HomeCopy.swift = every home sentence.
+    Setup/                       First-run permission guide (full screen after sign-up): SetupGuide (intro → one page per
+                                 permission → summary; also the home warning tile), SetupModel (reads the phone, asks,
+                                 infers failures from inactive→active, auto-retries, 21:00 "Evde misin?" reminder, log),
+                                 SetupCopy (every sentence), SupportSheet ("Bize yaz" → send_support RPC, Mail fallback).
+                                 Rules (what counts as broken, step order) are pure in SeniCore/SetupDiagnosis.swift.
+                                 Debug: `-seniFixture pair -seniSetup` (first run) or `-seniSetup review` (summary) or `-seniSetup widget`
+                                 (one step). Last steps = home widget then lock-screen widget (WidgetHowTo / SetupHowTo LockHowTo;
+                                 done when WidgetCenter sees them); sleep step plays SleepHowTo (Odak › Uyku › bottom › Filtre Ekle).
+                                 DEBUG Settings › Geliştirici: "Partner davetle katıldı" (CornerModel.devSimulateJoin → ArrivalView),
+                                 "Partnerin gözünden gör" (devViewAsPartner: me = partner, local only; bottom strip returns),
+                                 "Her şeyi sil" (devResetEverything). SettingsView body sections are AnyView-boxed on purpose (device stack crash).
     Fixtures.swift               DEBUG local snapshots for `-seniFixture`.
   Tests/SeniCoreTests/           Unit tests for SeniCore (PresenceTests = resolver rules, alarm times).
 scripts/                         generate.sh, run-sim.sh, run-device.sh, test.sh, make-icons.sh (all 3 icons from the mark geometry)
@@ -99,7 +113,7 @@ scripts/                         generate.sh, run-sim.sh, run-device.sh, test.sh
 - `scripts/test.sh` unit tests · `python3 -I scripts/backend-test.py` backend E2E (RLS, invites, capacity…)
 - `scripts/sql.sh <file>` / `scripts/sql.sh -e "select …"` run SQL on Supabase (needs Secrets/supabase.env)
 - Simulator E2E: `xcrun simctl launch booted app.getseni.ios -seniTestUser <email> <pw> -seniFakePremium` (test users in Secrets/test-users.env)
-- Debug: `-seniFixture <pair|waiting|crew3|crew6|long|empty|reunionToday|noLocation|bff|locked>` opens home (or the
+- Debug: `-seniFixture <pair|waiting|long|empty|reunionToday|noLocation|locked>` opens home (or the
   lapsed paywall) on a local snapshot, no network. `-seniSignIn` + `-seniTestUser email pw` signs that test user in at
   launch (switches users). `-seniSignOut` signs out and forgets local state first (fresh join tests).
 - E2E against the real backend: create throwaway users and act as "the other person" with a small admin-API script

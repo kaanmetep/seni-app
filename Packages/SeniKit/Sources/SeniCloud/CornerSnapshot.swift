@@ -44,23 +44,39 @@ public struct CornerSnapshot: Codable, Equatable, Sendable {
         public var isCustom: Bool
         /// user id (lowercased uuid string) → count
         public var counts: [String: Int]
+        /// Goals: user id → the days they marked ("2026-12-07"), the last two weeks.
+        public var days: [String: [String]]
 
-        public init(id: String, title: String, style: Tracker.Style, isCustom: Bool = false, counts: [String: Int] = [:]) {
+        public init(id: String, title: String, style: Tracker.Style, isCustom: Bool = false, counts: [String: Int] = [:],
+                    days: [String: [String]] = [:]) {
             self.id = id; self.title = title; self.style = style; self.isCustom = isCustom; self.counts = counts
+            self.days = days
+        }
+
+        enum CodingKeys: String, CodingKey { case id, title, style, isCustom, counts, days }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            title = try c.decode(String.self, forKey: .title)
+            style = try c.decode(Tracker.Style.self, forKey: .style)
+            isCustom = try c.decodeIfPresent(Bool.self, forKey: .isCustom) ?? false
+            counts = try c.decodeIfPresent([String: Int].self, forKey: .counts) ?? [:]
+            days = try c.decodeIfPresent([String: [String]].self, forKey: .days) ?? [:]
         }
 
         public func count(for member: UUID) -> Int { counts[member.uuidString.lowercased()] ?? 0 }
-        public var tracker: Tracker { Tracker(id: id, title: title, style: style, isCustom: isCustom) }
-    }
 
-    public struct Nudge: Codable, Equatable, Sendable {
-        public var from: UUID
-        public var kind: String
-        public var at: Date
-
-        public init(from: UUID, kind: String, at: Date) {
-            self.from = from; self.kind = kind; self.at = at
+        /// Goals: which of this week's days (Monday first, in the phone's calendar) the member marked.
+        public func week(for member: UUID, today: Date = Date()) -> [Bool] {
+            let marked = Set(days[member.uuidString.lowercased()] ?? [])
+            return GoalWeek.days(containing: today).map { marked.contains(GoalWeek.key($0)) }
         }
+
+        public func didMark(_ member: UUID, on day: Date) -> Bool {
+            (days[member.uuidString.lowercased()] ?? []).contains(GoalWeek.key(day))
+        }
+        public var tracker: Tracker { Tracker(id: id, title: title, style: style, isCustom: isCustom) }
     }
 
     public var id: UUID
@@ -76,14 +92,13 @@ public struct CornerSnapshot: Codable, Equatable, Sendable {
     public var now: Date
     public var members: [Member]
     public var trackers: [TrackerState]
-    public var lastNudge: Nudge?
 
     public init(id: UUID, kind: ConnectionKind, name: String?, since: Date, reunion: Date?, inviteCode: String,
                 createdBy: UUID, premiumUntil: Date?, me: UUID, now: Date, members: [Member],
-                trackers: [TrackerState], lastNudge: Nudge?) {
+                trackers: [TrackerState]) {
         self.id = id; self.kind = kind; self.name = name; self.since = since; self.reunion = reunion
         self.inviteCode = inviteCode; self.createdBy = createdBy; self.premiumUntil = premiumUntil; self.me = me
-        self.now = now; self.members = members; self.trackers = trackers; self.lastNudge = lastNudge
+        self.now = now; self.members = members; self.trackers = trackers
     }
 
     // MARK: Derived
@@ -92,7 +107,7 @@ public struct CornerSnapshot: Codable, Equatable, Sendable {
     public var others: [Member] { members.filter { $0.id != me } }
     /// The partner / best friend (first other member); nil until someone joins.
     public var partner: Member? { others.first }
-    public var capacity: Int { kind == .crew ? 6 : 2 }
+    public var capacity: Int { kind.maxMembers }
     public var isWaitingForOthers: Bool { others.isEmpty }
     public var isFull: Bool { members.count >= capacity }
 
@@ -159,5 +174,32 @@ public extension CornerSnapshot {
         f.timeZone = TimeZone.current
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: date)
+    }
+}
+
+/// The week a goal is shown in: Monday to Sunday, in the phone's own time zone.
+public enum GoalWeek {
+    private static let calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.firstWeekday = 2
+        c.timeZone = .current
+        return c
+    }()
+
+    /// The seven days (start of day) of the week containing `date`.
+    public static func days(containing date: Date) -> [Date] {
+        let start = calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    /// Index of `date` in its week (0 = Monday).
+    public static func index(of date: Date) -> Int {
+        (calendar.component(.weekday, from: date) + 5) % 7
+    }
+
+    /// "2026-12-07": the server's `date`.
+    public static func key(_ date: Date) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 }

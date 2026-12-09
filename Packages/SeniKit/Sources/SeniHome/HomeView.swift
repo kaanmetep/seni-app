@@ -4,26 +4,29 @@ import SeniCore
 import SeniDesign
 import SwiftUI
 
-/// Home: a compact bento of soft tiles, everything one tap away.
+/// Home: as calm as it gets. Four long, low cards, one per group (HomeGroups.swift).
 ///   names + today                                   [settings]
-///   ┌──────────── the other person (or the group, or the invite) ────────────┐
-///   ┌──── me: status, tap to change ────┐ ┌──── the heart: tap / hold ────┐
-///   ┌──── days together ────┐ ┌──── countdown, tap for the date ────┐
-///   ┌──── trackers: tap +1, hold −1 · distance · steps ────┐ …
-///   ┌──────────── edit trackers ────────────┐
-/// Small tiles pair up in order; a lone one at the end becomes a wide tile.
+///   ┌ Şu an.     Ece yolda · 12 dk'dır             [house] ┐
+///   ┌ Sayılar.   411 gündür birlikte                [calendar] ┐
+///   ┌ Hedefler.  Spor günleri · Sen 3/7            [sunrise] ┐
+///   ┌ Ligler.    Tuvalet ligi · 3 – 5               [podium] ┐
+/// A card opens its group as a sheet with the tiles that used to crowd home.
 public struct HomeView: View {
     @Bindable var model: CornerModel
     @State private var sheet: HomeSheet?
+    /// The cards' drawings pen in only on the first appearance.
+    @State private var drawn = false
     @Environment(\.scenePhase) private var scenePhase
 
     public init(model: CornerModel) { self.model = model }
 
     public var body: some View {
         ZStack {
-            SeniBackground()
+            // no glow from the corner (Kaan 2026-12-08)
+            SeniBackground(strength: 0)
             if let snap = model.snapshot {
-                content(snap)
+                // home waits behind the first-run guide, and rises in when it closes
+                if !isGuiding { content(snap) }
             } else {
                 ProgressView().tint(Palette.mute)
             }
@@ -31,24 +34,71 @@ public struct HomeView: View {
         }
         .environment(\.neonTint, model.kind.tint)
         .preferredColorScheme(.dark)
-        .onAppear { model.startLive() }
+        .onAppear {
+            model.startLive()
+            #if DEBUG
+            // `-seniOpenSettings`: opens Settings at launch, to check it on a device without tapping
+            if ProcessInfo.processInfo.arguments.contains("-seniOpenSettings") { sheet = .settings }
+            // `-seniArrival` (with `-seniFixture pair`): plays the "Ece geldi." moment
+            if ProcessInfo.processInfo.arguments.contains("-seniArrival") { model.arrived = model.snapshot?.partner }
+            // `-seniHomePage 2`: opens home on that topic
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-seniHomePage"), i + 1 < args.count,
+               let raw = Int(args[i + 1]), let g = TrackerGroup(rawValue: raw) { page = g }
+            #endif
+        }
         .onDisappear { model.stopLive() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.startLive() } else { model.stopLive() }
         }
-        .onChange(of: model.receivedBeat) { _, _ in
-            guard model.receivedKind == "beat" else { return }
-            // their heartbeat, felt: four slow lub-dubs
-            Task { @MainActor in
-                for _ in 0..<4 {
-                    Haptics.heartbeat()
-                    try? await Task.sleep(for: .milliseconds(900))
+        // the first-run guide is not a cover sliding up over home: it *is* the screen, there from
+        // the first frame (a cover could only present once home had appeared)
+        .overlay {
+            if let request = model.setup, request.mode == .firstRun {
+                SetupGuide(request: request, snapshot: model.snapshot, pushRegistered: { model.pushRegistered }) {
+                    withAnimation(Motion.ease(0.6)) { model.setup = nil }
+                    Task { await checkSetup() }
                 }
+                .environment(\.neonTint, model.kind.tint)
+                .environment(\.locale, Locale(identifier: "tr_TR"))
+                .transition(.opacity)
             }
         }
-        .sheet(isPresented: $model.asksForNotifications) {
-            NotificationPrimer(snapshot: model.snapshot) { model.onAllowNotifications?() }
-                .environment(\.neonTint, model.kind.tint)
+        .fullScreenCover(item: reviewBinding, onDismiss: { Task { await checkSetup() } }) { request in
+            SetupGuide(request: request, snapshot: model.snapshot, pushRegistered: { model.pushRegistered }) {
+                model.setup = nil
+            }
+            .environment(\.neonTint, model.kind.tint)
+            .environment(\.locale, Locale(identifier: "tr_TR"))
+        }
+        .fullScreenCover(item: $model.arrived) { member in
+            ArrivalView(member: member, kind: model.kind) {
+                model.arrived = nil
+            }
+            .environment(\.neonTint, model.kind.tint)
+            .environment(\.locale, Locale(identifier: "tr_TR"))
+        }
+        #if DEBUG
+        .overlay(alignment: .bottom) {
+            if let label = model.devPreview {
+                Button { Task { await model.devEndPreview() } } label: {
+                    HStack(spacing: 8) {
+                        LiveDot()
+                        Text(verbatim: label).font(.system(size: 12.5, weight: .medium))
+                        Text("· gerçeğe dön").font(.system(size: 12.5)).foregroundStyle(Palette.mute)
+                    }
+                    .foregroundStyle(Palette.ink)
+                    .padding(.horizontal, 14).frame(height: 30)
+                    .background(Capsule().fill(Palette.surface))
+                    .overlay(Capsule().strokeBorder(Palette.hairline))
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 6)
+            }
+        }
+        #endif
+        .task(id: scenePhase) {
+            if scenePhase == .active { await checkSetup() }
         }
         .sheet(item: $sheet) { which in
             sheetView(which)
@@ -57,29 +107,58 @@ public struct HomeView: View {
         }
     }
 
+    private var isGuiding: Bool { model.setup?.mode == .firstRun }
+
+    /// Setup from Settings or the warning tile (review) still comes up as a cover over home.
+    private var reviewBinding: Binding<SetupRequest?> {
+        Binding(get: { model.setup?.mode == .review ? model.setup : nil },
+                set: { model.setup = $0 })
+    }
+
+    /// Home's quiet warning: something that worked after setup is broken now.
+    private func checkSetup() async {
+        guard model.setup == nil else { return }
+        let broken = await SetupModel.newlyBroken(pushRegistered: model.pushRegistered)
+        withAnimation(Motion.ease(0.5)) { model.setupWarning = broken }
+    }
+
     // MARK: Layout
 
+    /// The topic in view.
+    @State private var page: TrackerGroup = .now
+
     private func content(_ snap: CornerSnapshot) -> some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: Tile.gap) {
-                header(snap)
-                    .padding(.horizontal, 4)
-                    .padding(.bottom, 8)
-                    .rise(0)
-                hero(snap)
-                    .rise(1)
-                ForEach(Array(rows(snap).enumerated()), id: \.offset) { index, row in
-                    rowView(row, snap: snap)
-                        .rise(2 + index)
+        VStack(alignment: .leading, spacing: 0) {
+            header(snap)
+                .padding(.horizontal, 4)
+                .rise(0)
+            if let warning = model.setupWarning {
+                SetupWarningTile(issue: warning, snapshot: snap) {
+                    model.setup = .review
+                } onDismiss: {
+                    withAnimation(Motion.ease(0.4)) { model.setupWarning = nil }
+                    Task { await SetupModel.acceptCurrentIssues(pushRegistered: model.pushRegistered) }
                 }
-                editTrackersTile(snap)
-                    .rise(3 + rows(snap).count)
+                .padding(.top, 12)
+                .transition(.opacity.combined(with: .offset(y: -6)))
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 6)
-            .padding(.bottom, 36)
+            TopicTabs(page: $page)
+                .padding(.top, 22)
+                .padding(.horizontal, 4)
+                .rise(1)
+            TabView(selection: $page) {
+                ForEach(TrackerGroup.allCases, id: \.self) { group in
+                    topic(group, snap)
+                        .tag(group)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .padding(.horizontal, -16)
+            .rise(2)
         }
-        .refreshable { await model.refresh() }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .onAppear { Task { try? await Task.sleep(for: .seconds(3)); drawn = true } }
         // content scrolling up fades out under the status bar instead of colliding with the clock
         .overlay(alignment: .top) {
             GeometryReader { geo in
@@ -106,6 +185,48 @@ public struct HomeView: View {
         }
     }
 
+    /// One topic's page: its data large, its actions beside it, and at the foot a quiet way
+    /// into everything in it (adding, editing). Scrolls only if it must.
+    private func topic(_ group: TrackerGroup, _ snap: CornerSnapshot) -> some View {
+        GeometryReader { geo in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    switch group {
+                    case .now:
+                        NowPage(snapshot: snap) { sheet = .status }
+                    case .numbers:
+                        NumbersPage(snapshot: snap, onSince: { sheet = .since }, onReunion: { sheet = .reunion })
+                    case .goals:
+                        GoalsSection(snapshot: snap, onToggle: { id in Task { await model.toggleGoalToday(id) } },
+                                     onAdd: { sheet = .trackers })
+                            .padding(.top, 20)
+                    case .leagues:
+                        LeaguesSection(snapshot: snap, onBump: { id in Task { await model.bump(id, delta: 1) } },
+                                       onAdd: { sheet = .trackers })
+                            .padding(.top, 20)
+                    }
+                    if group != .now {
+                        Spacer(minLength: 36)
+                        Button { sheet = .group(group) } label: {
+                            HStack(spacing: 4) {
+                                Text(group == .numbers ? "Tüm sayılar" : group == .goals ? "Hedefleri düzenle" : "Ligleri düzenle")
+                                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                            }
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(Palette.faint)
+                            .padding(.vertical, 8)
+                        }
+                        .buttonStyle(PressStyle())
+                    }
+                }
+                .padding(.horizontal, 22)
+                .padding(.bottom, 24)
+                .frame(minHeight: geo.size.height, alignment: .top)
+            }
+            .refreshable { await model.refresh() }
+        }
+    }
+
     private func header(_ snap: CornerSnapshot) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
@@ -126,125 +247,25 @@ public struct HomeView: View {
     }
 
     @ViewBuilder
-    private func hero(_ snap: CornerSnapshot) -> some View {
-        if snap.isWaitingForOthers {
-            InviteTile(snapshot: snap)
-        } else if snap.kind == .crew {
-            CrewTile(snapshot: snap)
-        } else if let partner = snap.partner {
-            PartnerTile(member: partner, now: snap.now)
+    private func sheetView(_ which: HomeSheet) -> some View {
+        if case .group(let g) = which {
+            GroupDetailSheet(group: g, model: model)
+        } else {
+            HomeSheetContent(which: which, model: model)
         }
     }
+}
 
-    // MARK: Bento
-
-    /// The small tiles, in reading order.
-    private func cells(_ snap: CornerSnapshot) -> [HomeCell] {
-        var cells: [HomeCell] = [.me]
-        if !snap.isWaitingForOthers { cells.append(.heart) }
-        cells.append(.days)
-        let hasCountdown = snap.trackers.contains { $0.style == .daysUntil } || snap.reunion != nil
-        if hasCountdown { cells.append(.countdown) }
-        for t in snap.trackers {
-            switch t.style {
-            case .versus: cells.append(.versus(t.id))
-            case .distance: if !snap.isWaitingForOthers { cells.append(.distance) }
-            case .steps: cells.append(.steps)
-            case .daysSince, .daysUntil: break
-            }
-        }
-        return cells
-    }
-
-    private struct Row { var cells: [HomeCell] }
-
-    private func rows(_ snap: CornerSnapshot) -> [Row] {
-        let all = cells(snap)
-        return stride(from: 0, to: all.count, by: 2).map { i in Row(cells: Array(all[i..<min(i + 2, all.count)])) }
-    }
-
-    @ViewBuilder
-    private func rowView(_ row: Row, snap: CornerSnapshot) -> some View {
-        if row.cells.count == 2 {
-            HStack(spacing: Tile.gap) {
-                cellView(row.cells[0], snap: snap, wide: false)
-                cellView(row.cells[1], snap: snap, wide: false)
-            }
-            .frame(height: 162)
-        } else if let only = row.cells.first {
-            cellView(only, snap: snap, wide: true)
-                .frame(height: 118)
-        }
-    }
-
-    @ViewBuilder
-    private func cellView(_ cell: HomeCell, snap: CornerSnapshot, wide: Bool) -> some View {
-        switch cell {
-        case .me:
-            MeTile(member: snap.myself, now: snap.now, wide: wide) { sheet = .status }
-        case .heart:
-            HeartTile(snapshot: snap, wide: wide) { held in Task { await model.sendNudge(heartbeat: held) } }
-                .keyframeAnimator(initialValue: CGFloat(1), trigger: model.receivedBeat) { content, scale in
-                    content.scaleEffect(scale)
-                } keyframes: { _ in
-                    KeyframeTrack {
-                        CubicKeyframe(1.025, duration: 0.14)
-                        CubicKeyframe(0.995, duration: 0.14)
-                        CubicKeyframe(1.012, duration: 0.12)
-                        CubicKeyframe(1, duration: 0.45)
-                    }
-                }
-        case .days:
-            DaysTile(snapshot: snap, wide: wide) { sheet = .since }
-        case .countdown:
-            CountdownTile(snapshot: snap, wide: wide) { sheet = .reunion }
-        case .versus(let id):
-            if let t = snap.trackers.first(where: { $0.id == id }) {
-                VersusTile(tracker: t, snapshot: snap, wide: wide) { delta in Task { await model.bump(id, delta: delta) } }
-            }
-        case .distance:
-            DistanceTile(snapshot: snap, wide: wide) { Task { await model.startSharingDistance() } }
-        case .steps:
-            StepsTile(snapshot: snap, wide: wide) { Task { await model.startSharingSteps() } }
-        }
-    }
-
-    private func editTrackersTile(_ snap: CornerSnapshot) -> some View {
-        Button { sheet = .trackers } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "plus")
-                    .font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(Palette.ink)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.chip))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(snap.trackers.isEmpty ? "Sayaç ekle" : "Sayaçları düzenle")
-                        .font(Typography.serif(17))
-                        .foregroundStyle(Palette.ink)
-                    Text("Tuvalet ligi, kahve, kim geç kaldı…")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Palette.mute)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Palette.faint)
-            }
-            .tile(padding: 14, radius: 22)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .buttonStyle(TilePressStyle())
-    }
-
-    // MARK: Sheets
+/// The small sheets (status, dates, trackers, settings), shared by home and the group pages.
+struct HomeSheetContent: View {
+    let which: HomeSheet
+    @Bindable var model: CornerModel
 
     private var reunionTitle: LocalizedStringKey {
         model.kind == .love ? "Kavuşma günü" : "Buluşma günü"
     }
 
-    @ViewBuilder
-    private func sheetView(_ which: HomeSheet) -> some View {
+    var body: some View {
         switch which {
         case .status:
             StatusPicker(current: model.snapshot?.myself?.status?.state) { state in
@@ -268,16 +289,24 @@ public struct HomeView: View {
             if let snap = model.snapshot {
                 TrackerEditor(snapshot: snap) { list in Task { await model.setTrackers(list) } }
             }
+        case .group:
+            EmptyView()
         }
     }
 }
 
-enum HomeSheet: String, Identifiable {
+enum HomeSheet: Identifiable, Hashable {
     case status, settings, reunion, since, trackers
-    var id: String { rawValue }
+    case group(TrackerGroup)
+    var id: String {
+        switch self {
+        case .group(let g): "group-\(g.rawValue)"
+        default: "\(self)"
+        }
+    }
 }
 
 enum HomeCell: Hashable {
-    case me, heart, days, countdown, versus(String), distance, steps
+    case me, heart, days, countdown, versus(String), distance, steps, goal(String)
 }
 #endif

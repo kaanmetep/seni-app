@@ -1,4 +1,5 @@
 #if os(iOS)
+import CoreLocation
 import Foundation
 import Observation
 import SeniCore
@@ -17,6 +18,8 @@ public final class PresenceEngine {
     public private(set) var signals: PresenceSignals
     public private(set) var home: HomePlace?
     public private(set) var locationAccess: LocationAccess = .notAsked
+    /// "Tam Konum" (precise location) is on.
+    public private(set) var preciseLocation = true
     public private(set) var motionAccess: MotionActivityReader.Access = .notAsked
     public private(set) var lastError: String?
 
@@ -53,6 +56,7 @@ public final class PresenceEngine {
     public func start() {
         signals = store.loadSignals() // intents may have written while we were away
         locationAccess = location.access
+        preciseLocation = location.isPrecise
         motionAccess = MotionActivityReader.access
         if !started {
             started = true
@@ -68,24 +72,69 @@ public final class PresenceEngine {
 
     // MARK: Home (location)
 
-    /// Asks for location (While Using, then the Always upgrade), reads one fix and makes it home.
+    public enum HomeResult: Equatable, Sendable {
+        /// Saved; meters of uncertainty of the best fix.
+        case saved(accuracy: Double)
+        case denied
+        /// Location services are off for the whole phone.
+        case servicesOff
+        case noFix
+    }
+
+    /// Asks for location (While Using, then — unless `askAlways` is false — the Always upgrade),
+    /// reads a fix and makes it home. A poor first fix (indoors, just woke the GPS) is retried
+    /// up to twice; the best one is kept.
     /// Show the value first ("eve gelince otomatik 'Evde' olursun") before calling this.
-    public func setHomeHere(radius: Double = 150) async {
+    @discardableResult
+    public func setHomeHere(radius: Double = 150, askAlways: Bool = true) async -> HomeResult {
         lastError = nil
-        do {
-            let access = await location.requestWhenInUse()
-            guard access.canMonitor else { lastError = "Konum izni verilmedi."; return }
-            let fix = try await location.currentLocation()
-            let place = HomePlace(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, radius: radius)
-            home = place
-            store.save(place)
-            // We just stood here, so we are home.
-            ingest { $0.place = .init(isHome: true, at: Date()) }
-            geofence.start(home: place, always: location.access == .always)
-            if location.access != .always { location.requestAlwaysUpgrade() }
-        } catch {
-            lastError = "Konum alınamadı."
+        guard await Self.locationServicesOn() else {
+            lastError = "Konum Servisleri kapalı."
+            return .servicesOff
         }
+        let access = await location.requestWhenInUse()
+        locationAccess = access
+        preciseLocation = location.isPrecise
+        guard access.canMonitor else { lastError = "Konum izni verilmedi."; return .denied }
+        var best: CLLocation?
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(for: .seconds(1.5)) }
+            if let fix = try? await location.currentLocation(), fix.horizontalAccuracy >= 0,
+               fix.horizontalAccuracy < (best?.horizontalAccuracy ?? .infinity) {
+                best = fix
+            }
+            if let best, best.horizontalAccuracy <= SetupDiagnosis.maxHomeAccuracy { break }
+        }
+        guard let fix = best else { lastError = "Konum alınamadı."; return .noFix }
+        let place = HomePlace(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude,
+                              radius: radius, accuracy: fix.horizontalAccuracy)
+        home = place
+        store.save(place)
+        // We just stood here, so we are home.
+        ingest { $0.place = .init(isHome: true, at: Date()) }
+        geofence.start(home: place, always: location.access == .always)
+        if askAlways, location.access != .always { location.requestAlwaysUpgrade() }
+        return .saved(accuracy: fix.horizontalAccuracy)
+    }
+
+    /// Location permission only (While Using), without saving a home. Used when the user
+    /// isn't home during setup: the home point is one tap later.
+    public func requestLocation() async -> LocationAccess {
+        let access = await location.requestWhenInUse()
+        locationAccess = access
+        preciseLocation = location.isPrecise
+        return access
+    }
+
+    /// iOS's "Always" upgrade prompt. It appears once per install at most; no callback if the
+    /// user keeps While Using (watch `locationAccess` when the app becomes active again).
+    public func requestAlwaysUpgrade() {
+        location.requestAlwaysUpgrade()
+    }
+
+    /// The phone-wide Location Services switch. Off the main thread: it can block.
+    public static func locationServicesOn() async -> Bool {
+        await Task.detached { CLLocationManager.locationServicesEnabled() }.value
     }
 
     public func clearHome() {
@@ -97,6 +146,7 @@ public final class PresenceEngine {
 
     private func locationChanged(_ access: LocationAccess) {
         locationAccess = access
+        preciseLocation = location.isPrecise
         guard let home else { return }
         if access.canMonitor { geofence.start(home: home, always: access == .always) } else { geofence.stop() }
     }
@@ -111,6 +161,27 @@ public final class PresenceEngine {
             try? await Task.sleep(for: .seconds(1))
             motionAccess = MotionActivityReader.access
         }
+    }
+
+    /// Same as `enableMotion`, but waits for the answer (CoreMotion has no callback for it:
+    /// the status is re-read until it leaves "not asked", for up to two minutes).
+    public func requestMotion() async -> MotionActivityReader.Access {
+        motion.start()
+        for _ in 0..<300 {
+            motionAccess = MotionActivityReader.access
+            if motionAccess != .notAsked { break }
+            try? await Task.sleep(for: .milliseconds(400))
+        }
+        if motionAccess != .allowed { motion.stop() }
+        return motionAccess
+    }
+
+    /// Re-reads every permission without prompting (after coming back from Settings).
+    public func refreshAccess() {
+        locationAccess = location.access
+        preciseLocation = location.isPrecise
+        motionAccess = MotionActivityReader.access
+        signals = store.loadSignals()
     }
 
     // MARK: Manual + Focus (called from App Intents)

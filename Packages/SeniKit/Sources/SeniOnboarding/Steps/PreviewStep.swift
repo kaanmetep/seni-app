@@ -2,18 +2,16 @@ import SeniCore
 import SeniDesign
 import SwiftUI
 
-/// The preview, without a headline: their own home screen, as it will look tomorrow morning.
-/// A big iPhone rises from the bottom, its home screen wearing their widgets with believable
-/// numbers: both of them side by side (the other one asleep, "alarmına 7 dk var"), then
-/// two drawn day counters. Above the phone, two drawn choices switch it between the home
-/// screen (app icons among the widgets, so it reads as one) and the lock screen (padlock,
-/// date, big clock, their lock-screen widget, two notifications, flashlight and camera).
-/// Your own tile changes place on its own every few seconds.
-/// Bottom-left: an offer to switch the home-screen icon to the chosen kind's mark
-/// (only shown when it differs from the current icon; iOS confirms the switch itself).
+/// The preview, without a headline: their own home screen, as it will look tomorrow morning,
+/// wearing exactly what they picked on the groups screen. A big iPhone rises from the bottom:
+/// the pair widget only if they share something live ("Şu an."), then one small widget per
+/// chosen tracker. Above the phone, two drawn choices switch it between the home screen and
+/// the lock screen (padlock, date + inline widget, big clock, their lock-screen widgets,
+/// three notifications about what they picked, flashlight and camera); a swipe on
+/// the phone switches too (right = lock, left = home), with the same unlock motion.
+/// Your own tile changes place on its own every few seconds (only among shared places).
 struct PreviewStep: View {
     let model: OnboardingModel
-    @State private var iconDone = false
     @State private var place: Place = .home
     /// Home screen or lock screen, chosen above the phone.
     @State private var isUnlocked = true
@@ -55,18 +53,30 @@ struct PreviewStep: View {
                     .rise(2, base: 0.1, .phone)
             }
         } aside: {
-            iconOffer
+            EmptyView()
         } action: {
             GoButton("Hadi kuralım", action: model.goNext)
         }
         .task {
             // your tile lives on its own: every few seconds you're somewhere else
+            // (only among the places they chose to share)
+            if let first = myPlaces.first { place = first }
             try? await Task.sleep(for: .seconds(2.6))
             while !Task.isCancelled {
-                if isUnlocked { withAnimation(Motion.ease(0.9)) { place = place.next } }
+                let places = myPlaces
+                if isUnlocked, places.count > 1 {
+                    let i = places.firstIndex(of: place) ?? -1
+                    withAnimation(Motion.ease(0.9)) { place = places[(i + 1) % places.count] }
+                }
                 try? await Task.sleep(for: .seconds(2.6))
             }
         }
+    }
+
+    /// The same switch as tapping "Ana ekran" / "Kilit ekranı".
+    private func show(home: Bool) {
+        guard isUnlocked != home else { return }
+        withAnimation(Motion.ease(0.9)) { isUnlocked = home }
     }
 
     // MARK: Ana ekran / Kilit ekranı
@@ -82,8 +92,7 @@ struct PreviewStep: View {
     private func option(isHome: Bool) -> some View {
         let isOn = isUnlocked == isHome
         return Button {
-            guard !isOn else { return }
-            withAnimation(Motion.ease(0.9)) { isUnlocked = isHome }
+            show(home: isHome)
         } label: {
             VStack(spacing: 8) {
                 Group {
@@ -133,6 +142,16 @@ struct PreviewStep: View {
                 }
                 .padding(.top, -room)
         }
+        // swipe on the phone like the chooser above it: right → lock screen, left → home screen
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 20)
+                .onEnded { drag in
+                    let dx = drag.translation.width, dy = drag.translation.height
+                    guard abs(dx) > 44, abs(dx) > abs(dy) * 1.2 else { return }
+                    show(home: dx < 0)
+                }
+        )
     }
 
     /// The lock screen slides up and away like a real unlock; the home screen is underneath,
@@ -148,28 +167,32 @@ struct PreviewStep: View {
         }
     }
 
-    /// The home screen, in real iPhone points (393 wide): the pair widget, the two day
-    /// counters drawn like the tracker shelf, and lower down two notifications, as if it were
-    /// their phone a moment from now.
+    /// The home screen, in real iPhone points (393 wide), wearing exactly what they picked
+    /// before: the pair widget only if they share something live ("Şu an."), then one small
+    /// widget per chosen tracker (numbers, goals, leagues), two to a row.
     private var homeScreen: some View {
-        VStack(spacing: 0) {
-            PairWidget(left: myTile, right: otherTile, height: 158)
-                .frame(width: 338)
-                .animation(Motion.ease(0.6), value: place)
-                .sensoryFeedback(.selection, trigger: place)
-            HStack(spacing: 22) {
-                ArtWidget(tracker: sinceTracker, number: "\(model.daysTogether)", unit: String(localized: "gün"))
-                ArtWidget(tracker: untilTracker, number: "12", unit: String(localized: "gün kaldı"))
+        VStack(spacing: 22) {
+            if showsPair {
+                PairWidget(left: myTile, right: otherTile, height: 158)
+                    .frame(width: 338)
+                    .animation(Motion.ease(0.6), value: place)
+                    .sensoryFeedback(.selection, trigger: place)
             }
-            .frame(width: 338)
-            .padding(.top, 22)
+            LazyVGrid(columns: [GridItem(.fixed(158), spacing: 22), GridItem(.fixed(158), spacing: 22)],
+                      alignment: .leading, spacing: 22) {
+                // one widget per group, each turning through what's in it (Kaan 2026-12-08)
+                ForEach(homeGroups, id: \.0) { _, list in
+                    GroupArtWidget(items: list.map { ($0, sample(for: $0)) })
+                }
+            }
+            .frame(width: 338, alignment: .leading)
             Spacer(minLength: 0)
         }
         .padding(.top, 66)
     }
 
-    /// iOS's lock screen: the date, the big clock, their lock-screen widget under it, and
-    /// the two notifications low on the screen.
+    /// iOS's lock screen: the date with an inline widget, the big clock, their lock-screen
+    /// widgets under it and three notifications, all from what they picked.
     private var lockScreen: some View {
         VStack(spacing: 0) {
             Image(systemName: "lock.fill")
@@ -180,9 +203,11 @@ struct PreviewStep: View {
             HStack(spacing: 7) {
                 Text(Date.now, format: .dateTime.weekday(.abbreviated).day())
                     .environment(\.locale, Locale(identifier: "tr_TR"))
-                Image(systemName: kind == .crew ? "house.fill" : "moon.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                Text(verbatim: inlineText)
+                if let inline {
+                    Image(systemName: inline.symbol)
+                        .font(.system(size: 16, weight: .semibold))
+                    Text(verbatim: inline.text)
+                }
             }
             .font(.system(size: 21, weight: .semibold))
             .foregroundStyle(Palette.ink.opacity(0.78))
@@ -195,8 +220,10 @@ struct PreviewStep: View {
                 .padding(.top, -12)
             HStack(spacing: 12) {
                 lockWidget
-                LockCircle(symbol: "heart.fill", number: "\(model.daysTogether)")
-                LockCircle(symbol: "hourglass", number: "12", ring: 0.6)
+                ForEach(lockCircles) { tracker in
+                    let circle = circleSample(for: tracker)
+                    LockCircle(symbol: circle.symbol, number: circle.number, unit: circle.unit, ring: circle.ring)
+                }
             }
             .padding(.top, 2)
             VStack(spacing: 8) {
@@ -227,28 +254,116 @@ struct PreviewStep: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// What the inline widget beside the date says.
-    private var inlineText: String {
-        kind == .crew ? String(localized: "3'ü evde") : String(localized: "\(model.copy.otherDisplayName) uyuyor")
+    // MARK: What they picked
+
+    private var live: Set<LiveShare> { draft.chosenLive }
+    private var sharesBattery: Bool { live.contains(.battery) }
+
+    /// The pair widget is about where/how they are; battery alone only rides along.
+    private var showsPair: Bool { !live.isDisjoint(with: [.place, .moving, .sleep]) }
+
+    /// Where your own tile wanders: home/out if they share place, on the way if they share moving.
+    private var myPlaces: [Place] {
+        (live.contains(.place) ? [Place.home, .out] : []) + (live.contains(.moving) ? [.onTheWay] : [])
     }
 
-    /// The rectangular lock-screen widget: monochrome, as iOS tints it.
+    /// Their trackers in screen order; nothing picked → the "since" counter, so it's never empty.
+    private var pickedTrackers: [Tracker] {
+        trackers.isEmpty
+            ? [TrackerCatalog.suggestions(for: kind).first { $0.style == .daysSince }!]
+            : trackers
+    }
+
+    /// Their picks by group, in group order: one home-screen widget each.
+    private var homeGroups: [(TrackerGroup, [Tracker])] {
+        TrackerGroup.allCases.compactMap { g in
+            let list = pickedTrackers.filter { $0.group == g }
+            return list.isEmpty ? nil : (g, list)
+        }
+    }
+
+    /// The tracker the rectangular lock widget shows when there's no live status to show.
+    private var lockTracker: Tracker? { showsPair ? nil : pickedTrackers.first }
+
+    /// Up to two round lock-screen widgets, after the one in the rectangle.
+    private var lockCircles: [Tracker] {
+        Array(pickedTrackers.filter { $0.id != lockTracker?.id }.prefix(2))
+    }
+
+    /// A believable number for a tracker's widget.
+    private func sample(for tracker: Tracker) -> (number: String, unit: String) {
+        switch tracker.style {
+        case .daysSince: ("\(model.daysTogether)", String(localized: "gün"))
+        case .daysUntil: ("12", String(localized: "gün kaldı"))
+        case .distance: ("384", String(localized: "km"))
+        case .steps: ("6.240", String(localized: "adım"))
+        case .goal: ("4 · 3", String(localized: "bu hafta"))
+        case .versus: ("5 · 3", String(localized: "\(leader) önde"))
+        }
+    }
+
+    private func circleSample(for tracker: Tracker) -> (symbol: String, number: String, unit: String, ring: Double?) {
+        switch tracker.style {
+        case .daysSince: ("heart.fill", "\(model.daysTogether)", String(localized: "gün"), nil)
+        case .daysUntil: ("hourglass", "12", String(localized: "gün"), 0.6)
+        case .distance: ("location.fill", "384", String(localized: "km"), nil)
+        case .steps: ("figure.walk", "6,2", String(localized: "bin"), 0.62)
+        case .goal: ("checkmark", "4/7", String(localized: "gün"), 4.0 / 7.0)
+        case .versus: ("trophy.fill", "5·3", String(localized: "skor"), nil)
+        }
+    }
+
+    /// Who leads the leagues in the preview.
+    private var leader: String { otherName }
+
+    /// The other person's status, from what they share; nil = no live sharing.
+    private var otherStatus: (icon: StatusIcon, status: String, meta: String)? {
+        let battery = sharesBattery ? " · %43" : ""
+        if live.contains(.sleep) { return (.sleeping, String(localized: "Uyuyor"), String(localized: "alarmına 7 dk var")) }
+        if live.contains(.place) { return (.home, String(localized: "Evde"), String(localized: "2 saattir") + battery) }
+        if live.contains(.moving) { return (.onTheWay, String(localized: "Yolda"), String(localized: "eve 8 dk") + battery) }
+        return nil
+    }
+
+    /// What the inline widget beside the date says.
+    private var inline: (symbol: String, text: String)? {
+        if live.contains(.sleep) { return ("moon.fill", String(localized: "\(otherName) uyuyor")) }
+        if live.contains(.place) { return ("house.fill", String(localized: "\(otherName) evde")) }
+        if live.contains(.moving) { return ("car.fill", String(localized: "\(otherName) yolda")) }
+        guard let tracker = pickedTrackers.first else { return nil }
+        let s = sample(for: tracker)
+        return (circleSample(for: tracker).symbol, "\(s.number) \(s.unit)")
+    }
+
+    /// The rectangular lock-screen widget: monochrome, as iOS tints it. Their status if they
+    /// share one, otherwise their first tracker.
+    @ViewBuilder
     private var lockWidget: some View {
-        let sleeping = kind != .crew
-        return HStack(spacing: 8) {
-            (sleeping ? StatusIcon.sleeping : StatusIcon.home).view
+        if let status = otherStatus {
+            lockRectangle(art: AnyView(status.icon.view), lines: [otherName, status.status, status.meta])
+        } else if let tracker = lockTracker {
+            let s = sample(for: tracker)
+            lockRectangle(art: AnyView(TrackerArt(for: tracker, isLit: true)),
+                          lines: [tracker.title, s.number, s.unit])
+        }
+    }
+
+    private func lockRectangle(art: AnyView, lines: [String]) -> some View {
+        HStack(spacing: 8) {
+            art
                 .frame(width: 36, height: 28)
                 .saturation(0)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: model.copy.otherDisplayName)
+                Text(verbatim: lines[0])
                     .font(.system(size: 13, weight: .semibold))
-                Text(verbatim: sleeping ? String(localized: "Uyuyor") : String(localized: "3'ü evde"))
+                Text(verbatim: lines[1])
                     .font(.system(size: 15, weight: .bold))
-                Text(verbatim: sleeping ? String(localized: "alarmına 7 dk var") : String(localized: "2'si dışarıda"))
+                Text(verbatim: lines[2])
                     .font(.system(size: 13))
                     .opacity(0.8)
             }
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
         .foregroundStyle(Palette.ink.opacity(0.82))
         .padding(.horizontal, 10)
@@ -256,75 +371,75 @@ struct PreviewStep: View {
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.ink.opacity(0.08)))
     }
 
-    private var sinceTracker: Tracker {
-        trackers.first { $0.style == .daysSince }
-            ?? TrackerCatalog.suggestions(for: kind).first { $0.style == .daysSince }!
-    }
-
-    private var untilTracker: Tracker {
-        trackers.first { $0.style == .daysUntil }
-            ?? TrackerCatalog.suggestions(for: kind).first { $0.style == .daysUntil }!
-    }
-
-    /// Three notifications, newest first: an alarm about to ring, the toilet league, a homecoming.
+    /// Three notifications, newest first, only about things they picked: live ones and
+    /// trackers take turns so the stack reads like their real mix.
     private var notes: [(String, String, String)] {
-        let other = kind == .crew ? String(localized: "Ece") : model.copy.otherDisplayName
+        let other = otherName
         let app = String(localized: "Seni")
-        return [(app, String(localized: "\(TurkishSuffix.genitive(other)) alarmının bitmesine 7 dk kaldı."), String(localized: "şimdi")),
-                (app, String(localized: "\(other) Tuvalet liginde öne geçti. 5 · 3"), String(localized: "12 dk önce")),
-                (app, String(localized: "\(other) eve vardı."), String(localized: "4 saat önce"))]
+        let first = { (style: Tracker.Style) in pickedTrackers.first { $0.style == style } }
+        var lines: [String] = []
+        if live.contains(.sleep) {
+            lines.append(String(localized: "\(TurkishSuffix.genitive(other)) alarmının bitmesine 7 dk kaldı."))
+        }
+        if let league = first(.versus) {
+            lines.append(league.id == "poop"
+                ? String(localized: "\(other) Tuvalet liginde öne geçti. 5 · 3")
+                : String(localized: "\(league.title): \(other) öne geçti. 5 · 3"))
+        }
+        if live.contains(.moving) {
+            lines.append(String(localized: "\(other) yola çıktı · eve 12 dk"))
+        } else if live.contains(.place) {
+            lines.append(String(localized: "\(other) eve vardı."))
+        }
+        if let goal = first(.goal) {
+            lines.append(String(localized: "\(goal.title): \(other) bugünü işaretledi."))
+        }
+        if sharesBattery {
+            lines.append(String(localized: "\(TurkishSuffix.genitive(other)) şarjı %15'e düştü."))
+        }
+        if let until = first(.daysUntil) {
+            lines.append(until.title.replacingOccurrences(of: "kaç gün", with: "12 gün kaldı") + ".")
+        }
+        if first(.steps) != nil {
+            lines.append(String(localized: "\(other) bugün 10.000 adımı geçti."))
+        }
+        if first(.distance) != nil {
+            lines.append(String(localized: "\(other) artık 2 km uzağında."))
+        }
+        if lines.count < 3 {
+            let days = model.daysTogether
+            lines.append(String(localized: "Bugün birlikte \(days). gününüz."))
+        }
+        let times = [String(localized: "şimdi"), String(localized: "12 dk önce"), String(localized: "4 saat önce")]
+        return zip(lines.prefix(3), times).map { (app, $0, $1) }
     }
 
     private var myTile: StatusTile {
-        StatusTile(name: draft.myName.trimmed.isEmpty ? String(localized: "Sen") : draft.myName.trimmed,
-                   icon: place.icon, status: place.status,
-                   meta: place == .onTheWay ? String(localized: "eve 12 dk") : String(localized: "şimdi"))
+        let name = draft.myName.trimmed.isEmpty ? String(localized: "Sen") : draft.myName.trimmed
+        let battery = sharesBattery ? " · %82" : ""
+        guard !myPlaces.isEmpty else {
+            // only sleep shared: you're the one who's up
+            return StatusTile(name: name, icon: .coffee, status: String(localized: "Uyanık"),
+                              meta: String(localized: "7:32'de uyandı") + battery)
+        }
+        return StatusTile(name: name, icon: place.icon, status: place.status,
+                          meta: (place == .onTheWay ? String(localized: "eve 12 dk") : String(localized: "şimdi")) + battery)
     }
 
-    /// The other side, as it would really look: asleep with an alarm in 7 minutes;
-    /// a group shows how many are home.
+    /// The other side, as it would really look with what they share.
     private var otherTile: StatusTile {
-        if kind == .crew {
-            return StatusTile(name: model.copy.otherDisplayName, icon: .home, status: String(localized: "3'ü evde"),
-                              meta: String(localized: "2'si dışarıda"))
-        }
-        return StatusTile(name: model.copy.otherDisplayName, icon: .sleeping, status: String(localized: "Uyuyor"),
-                          meta: String(localized: "alarmına 7 dk var"))
+        let status = otherStatus ?? (.home, String(localized: "Evde"), String(localized: "şimdi"))
+        return StatusTile(name: otherName, icon: status.icon, status: status.status, meta: status.meta)
     }
 
     private var kind: ConnectionKind { draft.kind }
 
-    @ViewBuilder
-    private var iconOffer: some View {
-        if iconDone {
-            HStack(spacing: 10) {
-                AppIconThumb(kind, size: 30)
-                Text("İkonun hazır.")
-                    .font(Typography.small)
-                    .foregroundStyle(Palette.mute)
-            }
-            .transition(.opacity)
-        } else if AppIconStyle.isSupported, !AppIconStyle.isCurrent(kind) {
-            HStack(spacing: 10) {
-                AppIconThumb(kind, size: 30)
-                TextAction(iconOfferTitle) {
-                    Task {
-                        if await AppIconStyle.apply(kind) {
-                            withAnimation(Motion.ease(0.5)) { iconDone = true }
-                        }
-                    }
-                }
-            }
-            .transition(.opacity)
-        }
-    }
-
-    private var iconOfferTitle: LocalizedStringKey {
-        switch kind {
-        case .love: "İkon da kalp olsun"
-        case .bff: "İkon da halka olsun"
-        case .crew: "İkon da ilmek olsun"
-        }
+    /// Names are asked after the paywall now, so the phone shows an example person until then
+    /// (the same ones as the first screen's live lines).
+    private var otherName: String {
+        let name = draft.otherName.trimmed
+        if !name.isEmpty { return name }
+        return String(localized: "Elif")
     }
 }
 
@@ -377,6 +492,38 @@ private struct ArtWidget: View {
         .clipShape(shape)
         .overlay(shape.strokeBorder(Palette.ink.opacity(0.08)))
         .background(shape.fill(.black.opacity(0.01)).shadow(color: .black.opacity(0.45), radius: 18, y: 12))
+    }
+}
+
+/// A group's widget: shows one of its things at a time, turning every few seconds here (every
+/// few minutes on the real one), with small dots so it reads as "one of several".
+private struct GroupArtWidget: View {
+    let items: [(Tracker, (number: String, unit: String))]
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 2.8)) { ctx in
+            let i = items.count > 1 ? Int(ctx.date.timeIntervalSinceReferenceDate / 2.8) % items.count : 0
+            ZStack {
+                ArtWidget(tracker: items[i].0, number: items[i].1.number, unit: items[i].1.unit)
+                    .id(items[i].0.id)
+                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
+            }
+            .animation(Motion.ease(0.7), value: i)
+            .overlay(alignment: .topLeading) {
+                if items.count > 1 {
+                    HStack(spacing: 4) {
+                        ForEach(0..<items.count, id: \.self) { k in
+                            Circle()
+                                .fill(Palette.ink.opacity(k == i ? 0.85 : 0.25))
+                                .frame(width: 5, height: 5)
+                        }
+                    }
+                    .padding(.top, 15)
+                    .padding(.leading, 15)
+                    .animation(Motion.ease(0.4), value: i)
+                }
+            }
+        }
     }
 }
 
@@ -458,6 +605,7 @@ private struct LockScreenDrawing: View {
 private struct LockCircle: View {
     let symbol: String
     let number: String
+    var unit: String = String(localized: "gün")
     var ring: Double? = nil
 
     var body: some View {
@@ -476,7 +624,7 @@ private struct LockCircle: View {
                     .font(Typography.serif(21))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Text("gün").font(.system(size: 9.5, weight: .medium)).padding(.top, -2)
+                Text(verbatim: unit).font(.system(size: 9.5, weight: .medium)).padding(.top, -2)
             }
             .padding(8)
         }

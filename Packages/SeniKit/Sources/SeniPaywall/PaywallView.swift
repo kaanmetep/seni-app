@@ -72,12 +72,7 @@ public struct PaywallView: View {
         }
     }
 
-    private var subtitle: LocalizedStringKey {
-        switch kind {
-        case .love, .bff: "Tek abonelik, ikinizi de kapsar."
-        case .crew: "Tek abonelik, bütün grubu kapsar."
-        }
-    }
+    private var subtitle: LocalizedStringKey { "Tek abonelik, ikinizi de kapsar." }
 
     // MARK: Pieces
 

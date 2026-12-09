@@ -19,10 +19,11 @@ public struct OnboardingFlow: View {
 
     public var body: some View {
         ZStack {
-            SeniBackground()
-            if model.step == .who, !model.isJoining {
-                LightMotes().transition(.opacity)
-            }
+            // on the first screen the mark is the light; the leak from below only competed with it.
+            // The same everywhere else (Kaan 2026-12-08): the glow pulled the eye to an empty
+            // corner, away from what the screen is about
+            SeniBackground(strength: model.isJoining ? 1 : 0)
+                .animation(Motion.ease(0.8), value: model.step)
             if model.isJoining {
                 JoinFlow(model: model)
                     .transition(Motion.screen)
@@ -32,6 +33,19 @@ public struct OnboardingFlow: View {
                     .transition(Motion.screen)
             }
             Grain()
+            #if DEBUG
+            if model.step == .who && !model.isJoining {
+                // small, at the very bottom by the home indicator (Kaan: out of the way)
+                Button("dev › son bir adım") { model.debugJump(to: .save) }
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Color.yellow.opacity(0.55))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .ignoresSafeArea(edges: .bottom)
+            }
+            #endif
         }
         .environment(\.neonTint, model.tint)
         .preferredColorScheme(.dark)
@@ -41,12 +55,12 @@ public struct OnboardingFlow: View {
     @ViewBuilder
     private func screen(for step: OnboardingStep) -> some View {
         switch step {
-        case .who: WhoStep(model: model)
-        case .hero: HeroStep(model: model)
-        case .trackers: TrackersStep(model: model)
-        case .about: AboutStep(model: model)
+        case .who:
+            WelcomeStep(model: model)
+        case .groups: GroupsStep(model: model)
         case .preview: PreviewStep(model: model)
         case .paywall: model.services.paywall(model.draft.kind, { model.goNext() }, { model.goBack() })
+        case .about: AboutStep(model: model)
         case .save: SaveStep(model: model)
         case .invite: InviteStep(model: model)
         }

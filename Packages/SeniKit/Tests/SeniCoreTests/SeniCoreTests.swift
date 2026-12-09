@@ -37,8 +37,8 @@ final class SeniCoreTests: XCTestCase {
     }
 
     func testDraftDefaultsAndRoundTrip() throws {
-        let draft = OnboardingDraft(kind: .bff)
-        XCTAssertEqual(draft.trackerIDs, TrackerCatalog.defaultSelection(for: .bff))
+        let draft = OnboardingDraft(kind: .love)
+        XCTAssertEqual(draft.trackerIDs, TrackerCatalog.defaultSelection(for: .love))
         let data = try JSONEncoder().encode(draft)
         XCTAssertEqual(try JSONDecoder().decode(OnboardingDraft.self, from: data), draft)
     }

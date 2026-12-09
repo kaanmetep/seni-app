@@ -26,6 +26,17 @@ public enum Haptics {
         play([(.soft, 0.55, 0), (.soft, 0.3, 0.13)])
     }
 
+
+    /// One faint tick: a small light switching on (each widget on the first screen).
+    public static func spark() {
+        play([(.soft, 0.4, 0)])
+    }
+
+    /// The faintest tick: a day being checked off.
+    public static func tick() {
+        play([(.light, 0.3, 0)])
+    }
+
     public static func signature(for figure: ThreadFigure) {
         switch figure {
         case .heart: heartbeat()

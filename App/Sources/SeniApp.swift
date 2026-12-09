@@ -38,7 +38,7 @@ struct SeniApp: App {
     }
 }
 
-/// Push plumbing: the device token goes to the server; a push (nudge, status change) refreshes
+/// Push plumbing: the device token goes to the server; a push (status change, league lead) refreshes
 /// the corner and the widgets, also in the background.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     weak var app: AppModel?
@@ -53,6 +53,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         Task { @MainActor in app?.didRegister(token: deviceToken) }
     }
 
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        Task { @MainActor in app?.didFailToRegister(error) }
+    }
+
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async
         -> UIBackgroundFetchResult {
         await app?.corner.refresh()
@@ -60,7 +64,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return .newData
     }
 
-    // show nudges while the app is open too, and refresh the screen
+    // show pushes while the app is open too, and refresh the screen
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
         await app?.corner.refresh()
@@ -68,6 +72,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if response.notification.request.content.userInfo["seni"] as? String == "setHome" {
+            await MainActor.run { app?.openSetupHome() }
+            return
+        }
         await app?.corner.refresh()
     }
 }

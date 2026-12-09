@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var presence = PresenceEngine.shared
     @AppStorage(SharedSettings.shareDistanceKey) private var shareDistance = false
     @AppStorage(SharedSettings.shareStepsKey) private var shareSteps = false
+    @State private var shareBattery = LiveShare.sharesBattery()
     @AppStorage("seni.wakeAlarm") private var wakeAlarm: Double = 0   // seconds since midnight, 0 = off
 
     @State private var sheet: SettingsSheet?
@@ -23,138 +24,32 @@ struct SettingsView: View {
     @State private var confirmLeave = false
     @State private var confirmDelete = false
     @State private var confirmSignOut = false
+    @State private var confirmDevReset = false
     @State private var focusHelp = false
-    @State private var iconDone = false
+    @State private var setupReview: SetupRequest?
+    @State private var writing = false
     @State private var restored = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.neonTint) private var tint
 
     private var snap: CornerSnapshot? { model.snapshot }
-    private var isCrew: Bool { snap?.kind == .crew }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                SheetHeader(title: "Ayarlar")
-                profile
-                    .padding(.top, 20)
-
-                group(isCrew ? "Grup" : "İkiniz") {
-                    if isCrew {
-                        row("character.cursor.ibeam", "Grubun adı", value: snap?.name) { sheet = .groupName }
-                        divider
-                    }
-                    row("calendar", "Ne zamandan beri", value: snap.map { $0.since.formatted(.dateTime.day().month(.abbreviated).year()) }) {
-                        sheet = .since
-                    }
-                    divider
-                    row("hourglass", snap?.kind == .love ? String(localized: "Kavuşma günü") : String(localized: "Buluşma günü"),
-                        value: snap?.reunion.map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? String(localized: "Yok")) {
-                        sheet = .reunion
-                    }
-                    divider
-                    row("square.grid.2x2", "Sayaçlar", value: snap.map { "\($0.trackers.count)" }) { sheet = .trackers }
-                    if let snap, !snap.isFull {
-                        divider
-                        ShareLink(item: HomeCopy.inviteURL(snap), message: Text(verbatim: HomeCopy.shareMessage(snap)),
-                      preview: ShareInvite.preview(code: InviteCode.display(snap.inviteCode))) {
-                            rowLabel("person.badge.plus", isCrew ? Text("Birini davet et") : Text("Davet anahtarı"),
-                                     value: InviteCode.display(snap.inviteCode), chevron: "arrow.up.right")
-                        }
-                        .buttonStyle(TilePressStyle())
-                    }
-                }
-
-                group("Otomatik durum", footer: "Tam konumun telefonundan çıkmaz; sadece evde mi dışarıda mı olduğun paylaşılır.") {
-                    row("house", "Ev konumu", value: presence.home == nil ? String(localized: "Ayarla") : String(localized: "Ayarlı")) {
-                        Task { await presence.setHomeHere() }
-                    }
-                    if presence.home != nil {
-                        divider
-                        row("xmark.circle", "Ev konumunu sil", value: nil, chevron: nil) { presence.clearHome() }
-                    }
-                    divider
-                    row("figure.walk", "Hareket (yolda)", value: motionValue) { presence.enableMotion() }
-                    divider
-                    row("moon", "Uyku ve iş odağı", value: String(localized: "Nasıl?")) { focusHelp = true }
-                    if #available(iOS 26.0, *) {
-                        divider
-                        row("alarm", "Uyandırma alarmı", value: alarmValue) { sheet = .alarm }
-                    }
-                }
-                if let error = presence.lastError {
-                    Text(verbatim: error)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Palette.ink.opacity(0.8))
-                        .padding(.horizontal, 6)
-                        .padding(.top, 8)
-                }
-
-                group("Paylaşım") {
-                    toggleRow("location", "Mesafe", isOn: $shareDistance,
-                              note: "Karşı taraf sadece aranızdaki km'yi görür, konumunu asla.")
-                    divider
-                    toggleRow("shoeprints.fill", "Adımlar", isOn: $shareSteps, note: "Bugünkü adım sayın ana ekranda görünür.")
-                }
-
-                if let kind = snap?.kind, AppIconStyle.isSupported {
-                    group("Görünüm") {
-                        Button {
-                            Task { if await AppIconStyle.apply(kind) { iconDone = true } }
-                        } label: {
-                            HStack(spacing: 14) {
-                                AppIconThumb(kind, size: 30)
-                                Text("Uygulama ikonu")
-                                    .font(.system(size: 16))
-                                    .foregroundStyle(Palette.ink)
-                                Spacer(minLength: 8)
-                                Text(iconDone || AppIconStyle.isCurrent(kind) ? "Kullanılıyor" : "Bu işareti kullan")
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(Palette.mute)
-                            }
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 54)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(TilePressStyle())
-                    }
-                }
-
-                group("Abonelik") {
-                    rowLabel("sparkle", "Durum", value: subscriptionValue, chevron: nil)
-                    divider
-                    row("creditcard", "Aboneliği yönet", value: nil) { managingSubscription = true }
-                    divider
-                    row("arrow.clockwise", "Satın alımları geri yükle", value: restored > 0 ? String(localized: "Tamam") : nil, chevron: nil) {
-                        Task { await subs.restore(); restored += 1 }
-                    }
-                }
-
-                group("Destek") {
-                    linkRow("hand.raised", "Gizlilik Politikası", url: URL(string: "https://getseni.app/privacy")!)
-                    divider
-                    linkRow("doc.text", "Kullanım Koşulları", url: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                    divider
-                    linkRow("envelope", "Bize yaz", url: URL(string: "mailto:hello@getseni.app")!)
-                }
-
-                group("Hesap") {
-                    row("person.crop.circle.badge.minus", leaveTitle, value: nil, chevron: nil) { confirmLeave = true }
-                    divider
-                    row("rectangle.portrait.and.arrow.right", "Çıkış yap", value: nil, chevron: nil) { confirmSignOut = true }
-                    divider
-                    row("trash", "Hesabımı sil", value: nil, chevron: nil, isDestructive: true) { confirmDelete = true }
-                }
-
-                HStack(spacing: 8) {
-                    Wordmark(size: 15)
-                    Text(verbatim: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                        .font(Typography.mono)
-                        .foregroundStyle(Palette.faint)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 34)
-                .padding(.bottom, 30)
+                // Each section is boxed in AnyView on purpose: built inline, the whole page is one huge
+                // value on the stack, and in Debug builds that overflowed the phone's 1 MB main-thread
+                // stack (crash on opening Settings; the Mac simulator has 8 MB and never showed it).
+                AnyView(SheetHeader(title: "Ayarlar"))
+                AnyView(profile.padding(.top, 20))
+                AnyView(pairSection)
+                AnyView(autoSection)
+                AnyView(shareSection)
+                AnyView(subscriptionSection)
+                AnyView(supportSection)
+                AnyView(accountSection)
+                AnyView(devSection)
+                AnyView(versionFooter)
             }
             .padding(.horizontal, 20)
         }
@@ -162,11 +57,25 @@ struct SettingsView: View {
         .seniSheet([.large])
         .sensoryFeedback(.success, trigger: restored)
         .manageSubscriptionsSheet(isPresented: $managingSubscription)
+        .fullScreenCover(item: $setupReview) { request in
+            SetupGuide(request: request, snapshot: snap, pushRegistered: { model.pushRegistered }) { setupReview = nil }
+                .environment(\.neonTint, model.kind.tint)
+                .environment(\.locale, Locale(identifier: "tr_TR"))
+        }
+        .sheet(isPresented: $writing) {
+            SupportSheet(topic: "settings") {
+                // what the guide would see, gathered synchronously from the last known state
+                SetupModel.lastDiagnostics ?? [:]
+            }
+            .environment(\.neonTint, model.kind.tint)
+            .task { await SetupModel.prepareDiagnostics(pushRegistered: model.pushRegistered) }
+        }
         .onAppear { presence.start() }
         // the toggles act now, not at the next launch
         .onChange(of: shareDistance) { _, on in
             Task { if on { await model.startSharingDistance() } else { await model.stopSharingDistance() } }
         }
+        .onChange(of: shareBattery) { _, on in LiveShare.setSharesBattery(on) }
         .onChange(of: shareSteps) { _, on in
             if on { Task { await model.startSharingSteps() } }
         }
@@ -188,11 +97,148 @@ struct SettingsView: View {
         .confirmationDialog("Çıkış yapılsın mı?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Çıkış yap", role: .destructive) { Task { await model.signOut(); dismiss() } }
         }
+        #if DEBUG
+        .confirmationDialog("Her şey silinsin mi?", isPresented: $confirmDevReset, titleVisibility: .visible) {
+            Button("Hesabı sil ve baştan başla", role: .destructive) {
+                Task { if await model.devResetEverything() { dismiss() } }
+            }
+        } message: {
+            Text("Hesap, bağlantı ve sayaçlar sunucudan silinir; telefondaki her şey unutulur ve ilk ekrana dönersin.")
+        }
+        #endif
         .confirmationDialog("Hesabın silinsin mi?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Hesabımı kalıcı olarak sil", role: .destructive) { Task { if await model.deleteAccount() { dismiss() } } }
         } message: {
             Text("Adın, durumun, konum bilgin ve sayaçlardaki payın kalıcı olarak silinir. Bu geri alınamaz. Aboneliğin varsa App Store'dan ayrıca iptal etmen gerekir.")
         }
+    }
+
+    @ViewBuilder private var pairSection: some View {
+            group("İkiniz") {
+                row("calendar", "Ne zamandan beri", value: snap.map { $0.since.formatted(.dateTime.day().month(.abbreviated).year()) }) {
+                    sheet = .since
+                }
+                divider
+                row("hourglass", String(localized: "Kavuşma günü"),
+                    value: snap?.reunion.map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? String(localized: "Yok")) {
+                    sheet = .reunion
+                }
+                divider
+                row("square.grid.2x2", "Sayaçlar", value: snap.map { "\($0.trackers.count)" }) { sheet = .trackers }
+                if let snap, !snap.isFull {
+                    divider
+                    ShareLink(item: HomeCopy.inviteURL(snap), message: Text(verbatim: HomeCopy.shareMessage(snap)),
+                  preview: ShareInvite.preview(code: InviteCode.display(snap.inviteCode))) {
+                        rowLabel("person.badge.plus", Text("Davet anahtarı"),
+                                 value: InviteCode.display(snap.inviteCode), chevron: "arrow.up.right")
+                    }
+                    .buttonStyle(TilePressStyle())
+                }
+            }
+    }
+
+    @ViewBuilder private var autoSection: some View {
+            group("Otomatik durum", footer: "Tam konumun telefonundan çıkmaz; sadece evde mi dışarıda mı olduğun paylaşılır.") {
+                row("checklist", "Kurulum ve izinler", value: nil) { setupReview = .review }
+                divider
+                row("house", "Ev konumu", value: presence.home == nil ? String(localized: "Ayarla") : String(localized: "Ayarlı")) {
+                    Task { await presence.setHomeHere() }
+                }
+                if presence.home != nil {
+                    divider
+                    row("xmark.circle", "Ev konumunu sil", value: nil, chevron: nil) { presence.clearHome() }
+                }
+                divider
+                row("figure.walk", "Hareket (yolda)", value: motionValue) { presence.enableMotion() }
+                divider
+                row("moon", "Uyku ve iş odağı", value: String(localized: "Nasıl?")) { focusHelp = true }
+                if #available(iOS 26.0, *) {
+                    divider
+                    row("alarm", "Uyandırma alarmı", value: alarmValue) { sheet = .alarm }
+                }
+            }
+            if let error = presence.lastError {
+                Text(verbatim: error)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ink.opacity(0.8))
+                    .padding(.horizontal, 6)
+                    .padding(.top, 8)
+            }
+    }
+
+    @ViewBuilder private var shareSection: some View {
+            group("Paylaşım") {
+                toggleRow("location", "Mesafe", isOn: $shareDistance,
+                          note: "Karşı taraf sadece aranızdaki km'yi görür, konumunu asla.")
+                divider
+                toggleRow("shoeprints.fill", "Adımlar", isOn: $shareSteps, note: "Bugünkü adım sayın ana ekranda görünür.")
+                divider
+                toggleRow("battery.75percent", "Şarj", isOn: $shareBattery, note: "Şarjın azaldığında karşı taraf görür.")
+            }
+    }
+
+    @ViewBuilder private var subscriptionSection: some View {
+            group("Abonelik") {
+                rowLabel("sparkle", "Durum", value: subscriptionValue, chevron: nil)
+                divider
+                row("creditcard", "Aboneliği yönet", value: nil) { managingSubscription = true }
+                divider
+                row("arrow.clockwise", "Satın alımları geri yükle", value: restored > 0 ? String(localized: "Tamam") : nil, chevron: nil) {
+                    Task { await subs.restore(); restored += 1 }
+                }
+            }
+    }
+
+    @ViewBuilder private var supportSection: some View {
+            group("Destek") {
+                linkRow("hand.raised", "Gizlilik Politikası", url: URL(string: "https://getseni.app/privacy")!)
+                divider
+                linkRow("doc.text", "Kullanım Koşulları", url: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                divider
+                row("envelope", "Bize yaz", value: nil) { writing = true }
+            }
+    }
+
+    @ViewBuilder private var accountSection: some View {
+            group("Hesap") {
+                row("person.crop.circle.badge.minus", leaveTitle, value: nil, chevron: nil) { confirmLeave = true }
+                divider
+                row("rectangle.portrait.and.arrow.right", "Çıkış yap", value: nil, chevron: nil) { confirmSignOut = true }
+                divider
+                row("trash", "Hesabımı sil", value: nil, chevron: nil, isDestructive: true) { confirmDelete = true }
+            }
+    }
+
+    @ViewBuilder private var devSection: some View {
+        #if DEBUG
+            group("Geliştirici", footer: "Sadece geliştirme sürümünde görünür. Önizlemeler sunucuya bir şey yazmaz; üstteki şeritten gerçeğe dönersin. iOS izinleri (konum, bildirim, hareket) silinmez; onları da sıfırlamak için uygulamayı silip yeniden kur.") {
+                row("person.badge.plus", "Partner davetle katıldı", value: nil, chevron: nil) {
+                    dismiss()
+                    Task { await model.devSimulateJoin() }
+                }
+                divider
+                row("arrow.left.arrow.right", "Partnerin gözünden gör", value: nil, chevron: nil) {
+                    dismiss()
+                    model.devViewAsPartner()
+                }
+                divider
+                row("arrow.counterclockwise", "Her şeyi sil, baştan başla", value: nil, chevron: nil, isDestructive: true) {
+                    confirmDevReset = true
+                }
+            }
+        #endif
+    }
+
+    @ViewBuilder private var versionFooter: some View {
+            HStack(spacing: 8) {
+                Wordmark(size: 15)
+                Text(verbatim: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                    .font(Typography.mono)
+                    .foregroundStyle(Palette.faint)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 34)
+            .padding(.bottom, 30)
     }
 
     // MARK: Profile
@@ -232,10 +278,6 @@ struct SettingsView: View {
     private var withLine: String {
         guard let snap else { return "" }
         let days = String(localized: "\(snap.daysTogether) gün")
-        if snap.kind == .crew {
-            let group = snap.name?.isEmpty == false ? snap.name! : String(localized: "Grubun")
-            return "\(group) · \(String(localized: "\(snap.members.count) kişi")) · \(days)"
-        }
         guard let other = snap.partner?.name else { return String(localized: "Davet bekleniyor") }
         return "\(TurkishSuffix.comitative(other)) · \(days)"
     }
@@ -249,17 +291,13 @@ struct SettingsView: View {
             TextEditSheet(title: "Adın", text: snap?.myself?.name ?? "", placeholder: "Adın") { name in
                 Task { await model.setMyName(name) }
             }
-        case .groupName:
-            TextEditSheet(title: "Grubun adı", text: snap?.name ?? "", placeholder: "Örn. Kuzenler") { name in
-                Task { await model.setGroupName(name) }
-            }
         case .since:
             DatePickSheet(title: "Ne zamandan beri", mode: .past, date: snap?.since ?? Date(),
                           range: Date(timeIntervalSince1970: 0)...Date()) { date in
                 Task { await model.setSince(date) }
             }
         case .reunion:
-            DatePickSheet(title: isCrew || snap?.kind == .bff ? "Buluşma günü" : "Kavuşma günü", mode: .future,
+            DatePickSheet(title: "Kavuşma günü", mode: .future,
                           date: snap?.reunion ?? Date().addingTimeInterval(14 * 86400),
                           range: Calendar.current.startOfDay(for: Date())...Date().addingTimeInterval(5 * 365 * 86400),
                           onClear: snap?.reunion == nil ? nil : { Task { await model.setReunion(nil) } }) { date in
@@ -275,19 +313,15 @@ struct SettingsView: View {
     // MARK: Copy
 
     private var leaveTitle: String {
-        isCrew ? String(localized: "Gruptan çık") : String(localized: "Bağlantıyı bitir")
+        String(localized: "Bağlantıyı bitir")
     }
 
     private var leaveMessage: String {
-        if isCrew {
-            return String(localized: "Grup diğerleri için devam eder. Sayaçlardaki payın silinir. Aynı anahtarla tekrar katılabilirsin.")
-        }
         let other = snap?.partner.map { TurkishSuffix.comitative($0.name) } ?? String(localized: "Onunla")
         return String(localized: "\(other) bağlantın kapanır. Sayaçlardaki payın silinir. Aynı anahtarla yeniden bağlanabilirsin.")
     }
 
     private var alarmWho: String {
-        if isCrew { return String(localized: "gruptakiler") }
         return snap?.partner?.name ?? String(localized: "o")
     }
 
@@ -424,7 +458,7 @@ struct SettingsView: View {
 }
 
 private enum SettingsSheet: String, Identifiable {
-    case myName, groupName, since, reunion, trackers, alarm
+    case myName, since, reunion, trackers, alarm
     var id: String { rawValue }
 }
 

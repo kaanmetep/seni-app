@@ -931,9 +931,9 @@ private struct WallCollage: View {
             Drawn(reveal: reveal, timing: timing) { r in
             VStack(spacing: 5 * k) {
                 ZStack {
-                    ring.trim(from: 0, to: r.draw)
+                    // the track, from the left like the boxes: two arcs part and meet at the right
+                    ring.trim(from: 0.5 - 0.5 * r.draw, to: 0.5 + 0.5 * r.draw)
                         .stroke(Palette.ink.opacity(0.4), style: StrokeStyle(lineWidth: line, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
                         .opacity(r.draw > 0.001 ? 1 : 0)
                     ring.trim(from: 0, to: d.fill * r.counted(0, 0.85))
                         .stroke(Palette.ink, style: StrokeStyle(lineWidth: line, lineCap: .round))
@@ -957,9 +957,11 @@ private struct WallCollage: View {
                 .frame(width: w, height: w)
                 .overlay {
                     if r.nib > 0 {
-                        let a = (-90 + 360 * r.draw) * .pi / 180
                         let rad = w / 2 - line / 2
-                        Nib().position(x: w / 2 + rad * cos(a), y: w / 2 + rad * sin(a)).opacity(r.nib)
+                        ForEach([1.0, -1.0], id: \.self) { dir in
+                            let a = (180 + dir * 180 * r.draw) * .pi / 180
+                            Nib().position(x: w / 2 + rad * cos(a), y: w / 2 + rad * sin(a)).opacity(r.nib)
+                        }
                     }
                 }
                 Text("Kavuşmaya").font(.system(size: 9 * k, weight: .medium))
@@ -1272,12 +1274,27 @@ struct Erased: ViewModifier {
                     .opacity(fade)
             }
             .overlay {
+                // a soft pink sweep the height of the line, not a dot (Kaan: a tiny point
+                // cleaning everything looked wrong): a wide glow, a brighter heart at the front
                 GeometryReader { g in
-                    Nib()
-                        .scaleEffect(0.8)
-                        .position(x: g.size.width * (f + edge * 0.4), y: g.size.height * 0.55)
-                        .opacity(min(Reveal.seg(t, 0, 0.1), fade))
+                    let h = max(g.size.height, 12)
+                    let x = g.size.width * (f + edge * 0.4)
+                    ZStack {
+                        Ellipse()
+                            .fill(tint.glow.color.opacity(0.5))
+                            .frame(width: h * 1.9, height: h * 1.5)
+                            .blur(radius: h * 0.4)
+                            .offset(x: -h * 0.35)
+                        Ellipse()
+                            .fill(tint.mark.color.opacity(0.55))
+                            .frame(width: h * 0.55, height: h * 1.05)
+                            .blur(radius: h * 0.18)
+                    }
+                    .position(x: x, y: g.size.height * 0.5)
+                    .opacity(min(Reveal.seg(t, 0, 0.12), fade))
+                    .blendMode(.screen)
                 }
+                .allowsHitTesting(false)
             }
         }
     }
@@ -1296,41 +1313,41 @@ struct Nib: View {
     }
 }
 
-/// The edge as the pen draws it: a fine ink line from `start`, `drawn` of the way round, with
-/// the nib at its end.
-private struct PenLine: View {
+/// The edge as the pen draws it, in reading order (Kaan): two nibs set down at the middle of the
+/// left edge and part, one over the top, one along the bottom, and meet at the right. `path`
+/// must start at the middle of the right edge and run clockwise (as SwiftUI's rounded rectangle
+/// and circle do), so the left middle is at 0.5.
+struct PenLine: View {
     @Environment(\.neonTint) private var tint
     let path: Path
-    let start: Double
     let drawn: Double
     let nib: Double
     let fade: Double
 
     var body: some View {
-        let end = start + drawn
-        let e = end - floor(end)
-        let tip = path.trimmedPath(from: max(0, e - 0.002), to: max(e, 0.002)).boundingRect
-        let tail = min(drawn, 0.16)
+        let half = 0.5 * drawn
+        let tail = min(half, 0.09)
         ZStack {
-            ForEach(Array(Reveal.spans(start, end).enumerated()), id: \.offset) { _, s in
-                path.trimmedPath(from: s.0, to: s.1)
-                    .stroke(Palette.ink.opacity(0.8), style: StrokeStyle(lineWidth: 1, lineCap: .round))
-            }
-            .opacity(fade)
-            // the fresh ink still warm behind the nib: pink light cooling along the tail
-            // (three steps, each shorter and brighter toward the tip)
+            path.trimmedPath(from: 0.5 - half, to: 0.5 + half)
+                .stroke(Palette.ink.opacity(0.8), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                .opacity(fade)
+            // the fresh ink still warm behind each nib: pink light cooling along the tail
             ForEach(0..<3, id: \.self) { step in
                 let len = tail * [1.0, 0.55, 0.22][step]
-                ForEach(Array(Reveal.spans(end - len, end).enumerated()), id: \.offset) { _, s in
-                    path.trimmedPath(from: s.0, to: s.1)
-                        .stroke(tint.glow.color.opacity([0.25, 0.4, 0.6][step]),
-                                style: StrokeStyle(lineWidth: [1.6, 2.2, 2.6][step], lineCap: .round))
-                        .blur(radius: [1.5, 2, 2.5][step])
+                let style = StrokeStyle(lineWidth: [1.6, 2.2, 2.6][step], lineCap: .round)
+                let color = tint.glow.color.opacity([0.25, 0.4, 0.6][step])
+                Group {
+                    path.trimmedPath(from: 0.5 + half - len, to: 0.5 + half).stroke(color, style: style)
+                    path.trimmedPath(from: 0.5 - half, to: 0.5 - half + len).stroke(color, style: style)
                 }
+                .blur(radius: [1.5, 2, 2.5][step])
             }
             .opacity(nib)
             if nib > 0 {
-                Nib().position(x: tip.midX, y: tip.midY).opacity(nib)
+                ForEach([0.5 + half, 0.5 - half], id: \.self) { at in
+                    let tip = path.trimmedPath(from: max(0, at - 0.002), to: min(1, max(at, 0.002))).boundingRect
+                    Nib().position(x: tip.midX, y: tip.midY).opacity(nib)
+                }
             }
         }
         .allowsHitTesting(false)
@@ -1411,7 +1428,6 @@ private struct Ghost<Content: View>: View, Animatable {
             .overlay {
                 if reveal > 0, reveal < 1 {
                     PenLine(path: RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: edgeRect),
-                            start: Reveal.topLeft(width: width, height: height, radius: radius),
                             drawn: r.draw, nib: r.nib, fade: max(0.55, presence) * (1 - r.edge))
                 }
             }

@@ -573,8 +573,8 @@ private struct WallCollage: View {
     /// What each shows once drawn (its contents index): the status ends on "İşte", the number on
     /// km, the goals on "Kitap okuma".
     private static let revealEndsOn = [2, 0, 1, 0]
-    /// v6 (Kaan: a real eraser, sweet and elegant): each erase is a pass of a small pink pencil
-    /// eraser rubbing along the line (see `Erased`). Per piece index: (start s after the edge
+    /// Each erase is a pass of the pen's nib taking the line back (see `Erased`; the v6 pencil
+    /// eraser was rejected). Per piece index: (start s after the edge
     /// closes, length s), in reading order.
     static let erasePasses: [[(Double, Double)]] = [
         [(2.1, 0.55), (2.6, 0.45), (2.95, 0.5)],     // Evde, 2 saattir, the house
@@ -711,10 +711,8 @@ private struct WallCollage: View {
                 }
             }
         }
-        // the eraser rubbing: three faint ticks a pass
-        for (a, len) in Self.erasePasses[i] {
-            for k in 0..<3 { beats.append((closes + a + len * (0.2 + 0.3 * Double(k)), false)) }
-        }
+        // the nib setting down on each line it takes back
+        for (a, _) in Self.erasePasses[i] { beats.append((closes + a + 0.04, false)) }
         var elapsed = 0.0
         for (t, strong) in beats.sorted(by: { $0.0 < $1.0 }) {
             if t > elapsed { try? await Task.sleep(for: .seconds(t - elapsed)); elapsed = t }
@@ -1237,11 +1235,13 @@ struct Written: ViewModifier {
     }
 }
 
-/// Erased with a small pink pencil eraser (Kaan: like really rubbing it out, sweet and elegant):
-/// it comes onto the line at the left, rubs back and forth as it travels right, the line going
-/// under it, and a few crumbs tumble off behind it and fade. `t` 0…1 is the pass.
+/// Taken back by the pen that wrote it (Kaan: the eraser didn't belong; this screen speaks
+/// neon and nib): the glowing nib runs over the line left to right, and each letter it passes
+/// flares pink for a moment, like a neon tube switching off, and goes out, leaving a short warm
+/// trail that cools behind the nib. `t` 0…1 is the pass.
 struct Erased: ViewModifier {
     let t: Double
+    @Environment(\.neonTint) private var tint
 
     func body(content: Content) -> some View {
         if t <= 0 {
@@ -1249,84 +1249,37 @@ struct Erased: ViewModifier {
         } else if t >= 1 {
             content.opacity(0)
         } else {
-            // travel: slow on, steady, slow off; the rub rides on top of it
-            let travel = Reveal.sine(t)
-            let rub = sin(t * .pi * 12)
-            content
-                .mask(
-                    GeometryReader { g in
-                        let span = g.size.width + 12
-                        let edge = -6 + span * travel
-                        HStack(spacing: 0) {
-                            Color.clear.frame(width: max(0, edge))
-                            LinearGradient(colors: [.clear, .white], startPoint: .leading, endPoint: .trailing)
-                                .frame(width: 6)
-                            Color.white
-                        }
-                        .frame(width: g.size.width + 24, alignment: .leading)
-                        .offset(x: -6)
-                    }
-                    .padding(.vertical, -6)
-                )
-                .overlay {
-                    GeometryReader { g in
-                        let span = g.size.width + 12
-                        let x = -6 + span * travel + 2.5 * rub
-                        let y = g.size.height * (0.5 + 0.16 * sin(t * .pi * 7))
-                        ZStack {
-                            ForEach(0..<6, id: \.self) { i in
-                                Crumb(t: t, born: 0.1 + Double(i) * 0.14, seed: i,
-                                      x: -6 + span * Reveal.sine(0.1 + Double(i) * 0.14),
-                                      y: g.size.height * 0.75)
-                            }
-                            EraserTip(height: min(max(g.size.height * 0.95, 11), 17))
-                                .rotationEffect(.degrees(22 + 6 * rub))
-                                .position(x: x, y: y)
-                                .opacity(min(Reveal.seg(t, 0, 0.08), 1 - Reveal.seg(t, 0.9, 1)))
-                        }
-                    }
+            let edge = 0.1, trail = 0.42
+            // the front: slow on, steady, slow off
+            let f = -edge + (1 + edge + 0.02) * Reveal.sine(t)
+            let fade = 1 - Reveal.seg(t, 0.82, 1)
+            ZStack {
+                // what is still written: ahead of the nib
+                content
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: f),
+                                                 .init(color: .white, location: f + edge)],
+                                         startPoint: .leading, endPoint: .trailing).padding(-4))
+                // the letters going out: flared pink right at the nib, cooling behind it
+                content
+                    .colorMultiply(tint.mark.color)
+                    .brightness(0.12)
+                    .shadow(color: tint.glow.color.opacity(0.9), radius: 4)
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: f - trail),
+                                                 .init(color: .white.opacity(0.25), location: f - trail * 0.45),
+                                                 .init(color: .white, location: f + edge * 0.3),
+                                                 .init(color: .clear, location: f + edge)],
+                                         startPoint: .leading, endPoint: .trailing).padding(-6))
+                    .opacity(fade)
+            }
+            .overlay {
+                GeometryReader { g in
+                    Nib()
+                        .scaleEffect(0.8)
+                        .position(x: g.size.width * (f + edge * 0.4), y: g.size.height * 0.55)
+                        .opacity(min(Reveal.seg(t, 0, 0.1), fade))
                 }
+            }
         }
-    }
-}
-
-/// The end of a pencil: a pink rubber tip in a thin metal band.
-private struct EraserTip: View {
-    let height: CGFloat
-    @Environment(\.neonTint) private var tint
-
-    var body: some View {
-        let w = height * 0.62
-        VStack(spacing: 0) {
-            UnevenRoundedRectangle(topLeadingRadius: w * 0.42, bottomLeadingRadius: 1,
-                                   bottomTrailingRadius: 1, topTrailingRadius: w * 0.42, style: .continuous)
-                .fill(LinearGradient(colors: [tint.mark.color, tint.glow.color.opacity(0.85)],
-                                     startPoint: .leading, endPoint: .trailing))
-                .frame(width: w, height: height * 0.62)
-            Rectangle()
-                .fill(LinearGradient(colors: [Palette.ink.opacity(0.75), Palette.ink.opacity(0.4)],
-                                     startPoint: .leading, endPoint: .trailing))
-                .frame(width: w * 1.04, height: height * 0.38)
-                .overlay(Rectangle().fill(Color.black.opacity(0.25)).frame(height: 0.6), alignment: .center)
-        }
-        // it hangs from the top of the pencil: the rubber end is down, on the line
-        .rotationEffect(.degrees(180))
-        .shadow(color: tint.glow.color.opacity(0.35), radius: 4)
-        .allowsHitTesting(false)
-    }
-}
-
-/// A crumb rubbed off: drops a few points, drifts, and fades.
-private struct Crumb: View {
-    let t: Double, born: Double, seed: Int, x: CGFloat, y: CGFloat
-    var body: some View {
-        let age = Reveal.seg(t, born, born + 0.32)
-        let drift = CGFloat([-3, 2, -1.5, 3, -2.5, 1][seed % 6])
-        Circle()
-            .fill(Palette.ink.opacity(0.55))
-            .frame(width: [1.6, 1.2, 1.9, 1.3, 1.5, 1.1][seed % 6])
-            .position(x: x + drift * age, y: y + 7 * age * age + 1)
-            .opacity(age > 0 && age < 1 ? (1 - age) * 0.9 : 0)
     }
 }
 

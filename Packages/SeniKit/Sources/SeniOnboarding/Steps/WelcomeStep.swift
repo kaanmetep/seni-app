@@ -11,33 +11,8 @@ import SwiftUI
 ///
 /// The old who-screen (Sevgilimle. / Arkadaşımla. / Arkadaş grubumla., the mark rewriting itself
 /// as heart / rings / loops) is archived in docs/friend-modes/ for when those modes return.
-/// The first screen with a way past its opening: a tap anywhere on the picture while it is still
-/// playing dissolves to the finished screen (Kaan: don't hold people hostage; those in a hurry
-/// skip, the rest watch). The finished screen is the one shown on coming back.
-struct WelcomeIntro: View {
-    let model: OnboardingModel
-    @State private var take = 0
-
-    var body: some View {
-        ZStack {
-            WelcomeStep(model: model, skipped: take > 0) {
-                Haptics.tick()
-                withAnimation(.easeInOut(duration: 0.7)) { take += 1 }
-            }
-            .id(take)
-            .transition(.opacity)
-        }
-    }
-}
-
 struct WelcomeStep: View {
     let model: OnboardingModel
-    /// Asked to skip the opening (see `WelcomeIntro`).
-    var onSkip: (() -> Void)? = nil
-    /// Shown in place of an opening that was skipped: everything already lit and in place, so
-    /// the dissolve is one move (it went dark, then the words, then the wall lit up again).
-    private let skipped: Bool
-    @State private var openedAt = Date()
     @Environment(\.neonTint) private var tint
     @State private var isOpening: Bool
     @State private var isSignInPending = false
@@ -47,14 +22,8 @@ struct WelcomeStep: View {
     /// The room is dark until the sign switches on.
     @State private var isRoomLit = false
 
-    init(model: OnboardingModel, skipped: Bool = false, onSkip: (() -> Void)? = nil) {
+    init(model: OnboardingModel) {
         self.model = model
-        self.onSkip = onSkip
-        self.skipped = skipped
-        if skipped {
-            _wallGlow = State(initialValue: 1)
-            _isRoomLit = State(initialValue: true)
-        }
         _isOpening = State(initialValue: !model.openingPlayed)
         _camera = State(initialValue: model.openingPlayed ? 1 : 0)
         _dock = State(initialValue: model.openingPlayed ? 1 : 0)
@@ -82,7 +51,8 @@ struct WelcomeStep: View {
     private enum Opening {
         static let mark = 0.35
         static var penLifts: Double { mark + ThreadMark.openingDuration }
-        static var pullBack: Double { penLifts + 0.4 }
+        // a tick less of a wait before the pull-back (Kaan 2026-12-09; was 0.4)
+        static var pullBack: Double { penLifts + 0.2 }
         static let pullDuration = 3.2
         static var settled: Double { pullBack + pullDuration }
         static var wordmark: Double { pullBack + 2.0 }
@@ -141,20 +111,14 @@ struct WelcomeStep: View {
     private var cameraScale: CGFloat { reduceMotion ? 1 : 1 + WallCollage.zoom * CGFloat(1 - camera) }
 
     /// The title arrives a touch slower and softer than everything else: the title card.
-    private var titleEntrance: Entrance {
-        skipped ? Self.inPlace : Entrance(duration: 1.25, distance: 12, blur: 9, stagger: 0)
-    }
+    private var titleEntrance: Entrance { Entrance(duration: 1.25, distance: 12, blur: 9, stagger: 0) }
 
-    private var wordsEntrance: Entrance {
-        skipped ? Self.inPlace : Entrance(duration: 1.0, distance: 10, blur: 4, stagger: 0.09)
-    }
-    /// After a skip nothing rises: it is all simply there as the dissolve ends.
-    private static let inPlace = Entrance(duration: 0.01, distance: 0, blur: 0, stagger: 0)
+    private var wordsEntrance: Entrance { Entrance(duration: 1.0, distance: 10, blur: 4, stagger: 0.09) }
 
     var body: some View {
         StepScaffold(model: model, showsWordmark: false, wordmarkLightsAt: nil, // the phone's status bar sits there now
                      wordmarkDelay: isOpening ? Opening.wordmark : 0,
-                     bottomDelay: isOpening ? Opening.bottom : (skipped ? 0 : 0.2), bottomEntrance: wordsEntrance) {
+                     bottomDelay: isOpening ? Opening.bottom : 0.2, bottomEntrance: wordsEntrance) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
@@ -215,12 +179,7 @@ struct WelcomeStep: View {
                 words
                     .padding(.bottom, Self.isCompact ? 18 : 30)
             }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                // only while it is still playing, and not in its last moment
-                guard isOpening, Date().timeIntervalSince(openedAt) < Opening.bottom - 0.3 else { return }
-                onSkip?()
-            }
+
         } aside: {
             TextAction("Davet kodum ya da hesabım var") { isReturningPending = true }
         } action: {
@@ -246,7 +205,7 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Sevgilin,")
                     .displayStyle(Self.isCompact ? 38 : 46)
-                    .rise(0, base: isOpening ? Opening.title : (skipped ? 0 : 0.15), titleEntrance)
+                    .rise(0, base: isOpening ? Opening.title : 0.15, titleEntrance)
                 // fixed again (Kaan 2026-12-08: the turning word is gone, "ekranında" it is);
                 // the word itself carries the sign's light, faintly (see `litWord`)
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -256,7 +215,7 @@ struct WelcomeStep: View {
                     .font(Typography.serifRegular(Self.isCompact ? 38 : 46))
                     .tracking(-0.9)
                     .foregroundStyle(Palette.ink.opacity(0.9))
-                    .rise(0, base: isOpening ? Opening.titleEnd : (skipped ? 0 : 0.2), titleEntrance)
+                    .rise(0, base: isOpening ? Opening.titleEnd : 0.2, titleEntrance)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -266,7 +225,7 @@ struct WelcomeStep: View {
                 .foregroundStyle(Palette.mute)
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
-                .rise(0, base: isOpening ? Opening.subtitle : (skipped ? 0 : 0.25), wordsEntrance)
+                .rise(0, base: isOpening ? Opening.subtitle : 0.25, wordsEntrance)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -318,7 +277,7 @@ struct WelcomeStep: View {
 
     private var sign: some View {
         DockingSign(figure: figure, isOpening: isOpening, reduceMotion: reduceMotion,
-                    lit: skipped, camera: camera, dock: dock)
+                    camera: camera, dock: dock)
     }
 
     /// The sign, drawn fresh on every frame of the camera's pull-back and of its trip home
@@ -333,8 +292,6 @@ struct WelcomeStep: View {
         let figure: ThreadFigure
         let isOpening: Bool
         let reduceMotion: Bool
-        /// Already on (after a skip): not written again.
-        let lit: Bool
         var camera: Double
         var dock: Double
 
@@ -380,8 +337,6 @@ struct WelcomeStep: View {
                             .frame(width: winW, height: winH)
                             .opacity(glass)
                         ThreadMark(figure,
-                                   writesIn: !lit,
-                                   isActive: !lit,
                                    delay: isOpening ? Opening.mark : 0.1,
                                    duration: isOpening ? ThreadMark.openingDuration : 1.55,
                                    width: 4.2,
@@ -612,22 +567,15 @@ private struct WallCollage: View {
     ///
     /// v5 (Kaan): contents strictly in reading order (the house came between "Evde" and "2 saattir",
     /// the eye went right and back), and the first two show what they can do once drawn: the
-    /// status is written "Evde", softly erased and rewritten "İşte"; the number counts up to the
-    /// days together, then is erased and becomes the distance. Timings in seconds (see `Reveal`).
+    /// status was erased and rewritten (dropped 2026-12-09, Kaan: no erasing at all). Timings in
+    /// seconds (see `Reveal`).
     /// Per piece index (medium, days, goal, ring): the pen's time round the edge, and the whole.
     /// v10 (Kaan: too long a wait): tighter, and only the status card plays its trick; the
     /// goals are written once.
     static let penTimes: [Double] = [0.8, 0.55, 0.8, 0.55]
-    static let revealDurations: [Double] = [5.35, 1.75, 3.3, 1.6]
+    static let revealDurations: [Double] = [2.6, 1.75, 3.3, 1.6]
     /// What each shows once drawn (its contents index): the status ends on "İşte".
-    private static let revealEndsOn = [2, 0, 0, 0]
-    /// Each erase is a pass of the pen's light taking the line back (see `Erased`), one line at a
-    /// time, never two at once. Per piece index: (start s after the edge closes, length s), in
-    /// reading order.
-    static let erasePasses: [[(Double, Double)]] = [
-        [(1.85, 0.45), (2.3, 0.4), (2.7, 0.4)],      // Evde, 2 saattir, the house
-        [], [], [],
-    ]
+    private static let revealEndsOn = [0, 0, 0, 0]
     /// Goals: the first day's beat after the edge closes, and the beat between days (Kaan: 0.07
     /// went by too fast).
     static let goalDays = (base: 0.7, step: 0.1)
@@ -757,8 +705,6 @@ private struct WallCollage: View {
                 }
             }
         }
-        // the nib setting down on each line it takes back
-        for (a, _) in Self.erasePasses[i] { beats.append((closes + a + 0.04, false)) }
         var elapsed = 0.0
         for (t, strong) in beats.sorted(by: { $0.0 < $1.0 }) {
             if t > elapsed { try? await Task.sleep(for: .seconds(t - elapsed)); elapsed = t }
@@ -827,49 +773,26 @@ private struct WallCollage: View {
         switch p.kind {
         case .medium:
             let s = Self.pick(Self.statuses, turn)
-            let first = Self.statuses[0], then = Self.statuses[2]
             Ghost(width: w, height: w * 0.47, radius: w * 0.11, toHeart: toHeart, glint: falloff,
                   presence: presence, reveal: reveal, timing: timing) { r in
-                // strictly in reading order: the left column top to bottom, then the picture.
-                // Then the trick: "Evde" is erased the way it was written and "İşte" written in.
-                let statusFont = Typography.serif(21 * k), metaFont = Font.system(size: 9 * k)
+                // strictly in reading order: the left column top to bottom, then the picture
                 HStack(alignment: .bottom, spacing: w * 0.06) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Ece").font(.system(size: 10 * k, weight: .medium))
                             .modifier(Written(t: r.at(0, 0.35)))
                         Spacer(minLength: 0)
-                        if r.done {
-                            RollText(s.status).font(statusFont)
-                            RollText(s.meta, delay: 0.1).font(metaFont).opacity(0.7)
-                        } else {
-                            ZStack(alignment: .leading) {
-                                Text(first.status).modifier(Written(t: r.at(0.25, 0.45))).modifier(Erased(t: r.pass(0, 0)))
-                                Text(then.status).modifier(Written(t: r.at(3.15, 0.45)))
-                            }
-                            .font(statusFont)
-                            ZStack(alignment: .leading) {
-                                Text(first.meta).modifier(Written(t: r.at(0.55, 0.35))).modifier(Erased(t: r.pass(0, 1)))
-                                Text(then.meta).modifier(Written(t: r.at(3.45, 0.4)))
-                            }
-                            .font(metaFont).opacity(0.7)
-                        }
+                        RollText(s.status).font(Typography.serif(21 * k))
+                            .modifier(Written(t: r.at(0.25, 0.45)))
+                        RollText(s.meta, delay: 0.1).font(.system(size: 9 * k)).opacity(0.7)
+                            .modifier(Written(t: r.at(0.55, 0.35)))
                     }
                     Spacer(minLength: 0)
-                    Group {
-                        if r.done {
-                            s.icon.view
-                                .id(s.icon)
-                                .transition(.opacity)
-                        } else {
-                            ZStack {
-                                first.icon.view(drawn: r.at(0.8, 0.7)).modifier(Erased(t: r.pass(0, 2)))
-                                then.icon.view(drawn: r.at(3.65, 0.6)).modifier(Written(t: r.at(3.65, 0.6)))
-                            }
-                        }
-                    }
-                    .frame(width: w * 0.3, height: w * 0.22)
-                    // (no greying: it turned the road icon's pink heart and its glow into a
-                    // dirty grey patch; the heart stays pink like the goal tile's dots)
+                    s.icon.view(drawn: r.at(0.8, 0.7))
+                        .id(s.icon)
+                        .transition(.opacity)
+                        .frame(width: w * 0.3, height: w * 0.22)
+                        // (no greying: it turned the road icon's pink heart and its glow into a
+                        // dirty grey patch; the heart stays pink like the goal tile's dots)
                 }
                 .animation(Self.turnAnimation, value: turn)
             }
@@ -1181,13 +1104,6 @@ struct Reveal {
     var breath: Double { Self.bump(t, at: closes + 0.05, width: 0.12) }
     /// Something written in (or erased) over `length` seconds, from `at` seconds after the edge closes.
     func at(_ a: Double, _ length: Double) -> Double { done ? 1 : Self.sine(Self.seg(t, closes + a, closes + a + length)) }
-    /// Eraser pass `n` of piece `piece` (see `WallCollage.erasePasses`), 0…1, linear: the eraser
-    /// paces itself.
-    func pass(_ piece: Int, _ n: Int) -> Double {
-        guard !done else { return 1 }
-        let (a, len) = WallCollage.erasePasses[piece][n]
-        return Self.seg(t, closes + a, closes + a + len)
-    }
     /// A number counting, the same way.
     func counted(_ a: Double, _ length: Double) -> Double { done ? 1 : Self.outCubic(Self.seg(t, closes + a, closes + a + length)) }
 
@@ -1254,69 +1170,6 @@ struct Written: ViewModifier {
                     // a mask a little larger than the view, so nothing on its edge is clipped
                     .padding(-4)
             )
-        }
-    }
-}
-
-/// Taken back by the pen that wrote it (Kaan: the eraser didn't belong; this screen speaks
-/// neon and nib): the glowing nib runs over the line left to right, and each letter it passes
-/// flares pink for a moment, like a neon tube switching off, and goes out, leaving a short warm
-/// trail that cools behind the nib. `t` 0…1 is the pass.
-struct Erased: ViewModifier {
-    let t: Double
-    @Environment(\.neonTint) private var tint
-
-    func body(content: Content) -> some View {
-        if t <= 0 {
-            content
-        } else if t >= 1 {
-            content.opacity(0)
-        } else {
-            let edge = 0.1, trail = 0.42
-            // the front: slow on, steady, slow off
-            let f = -edge + (1 + edge + 0.02) * Reveal.sine(t)
-            let fade = 1 - Reveal.seg(t, 0.82, 1)
-            ZStack {
-                // what is still written: ahead of the nib
-                content
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: f),
-                                                 .init(color: .white, location: f + edge)],
-                                         startPoint: .leading, endPoint: .trailing).padding(-4))
-                // the letters going out: flared pink right at the nib, cooling behind it
-                content
-                    .colorMultiply(tint.mark.color)
-                    .brightness(0.12)
-                    .shadow(color: tint.glow.color.opacity(0.9), radius: 4)
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: f - trail),
-                                                 .init(color: .white.opacity(0.25), location: f - trail * 0.45),
-                                                 .init(color: .white, location: f + edge * 0.3),
-                                                 .init(color: .clear, location: f + edge)],
-                                         startPoint: .leading, endPoint: .trailing).padding(-6))
-                    .opacity(fade)
-            }
-            .overlay {
-                // a soft pink sweep the height of the line, not a dot (Kaan: a tiny point
-                // cleaning everything looked wrong): a wide glow, a brighter heart at the front
-                GeometryReader { g in
-                    let h = max(g.size.height, 12)
-                    let x = g.size.width * (f + edge * 0.4)
-                    ZStack {
-                        Ellipse()
-                            .fill(tint.glow.color.opacity(0.5))
-                            .frame(width: h * 1.9, height: h * 1.5)
-                            .blur(radius: h * 0.4)
-                            .offset(x: -h * 0.35)
-                        Ellipse()
-                            .fill(tint.mark.color.opacity(0.55))
-                            .frame(width: h * 0.55, height: h * 1.05)
-                            .blur(radius: h * 0.18)
-                    }
-                    .position(x: x, y: g.size.height * 0.5)
-                    .opacity(min(Reveal.seg(t, 0, 0.12), fade))
-                    .blendMode(.screen)
-                }
-                .allowsHitTesting(false)
-            }
         }
     }
 }

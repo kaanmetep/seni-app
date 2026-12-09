@@ -569,16 +569,16 @@ private struct WallCollage: View {
     /// days together, then is erased and becomes the distance. Timings in seconds (see `Reveal`).
     /// Per piece index (medium, days, goal, ring): the pen's time round the edge, and the whole.
     static let penTimes: [Double] = [0.8, 0.6, 0.95, 0.65]
-    static let revealDurations: [Double] = [5.9, 4.8, 7.75, 1.9]
+    static let revealDurations: [Double] = [5.9, 2.1, 7.75, 1.9]
     /// What each shows once drawn (its contents index): the status ends on "İşte", the number on
     /// km, the goals on "Kitap okuma".
-    private static let revealEndsOn = [2, 1, 1, 0]
+    private static let revealEndsOn = [2, 0, 1, 0]
     /// v6 (Kaan: a real eraser, sweet and elegant): each erase is a pass of a small pink pencil
     /// eraser rubbing along the line (see `Erased`). Per piece index: (start s after the edge
     /// closes, length s), in reading order.
     static let erasePasses: [[(Double, Double)]] = [
         [(2.1, 0.55), (2.6, 0.45), (2.95, 0.5)],     // Evde, 2 saattir, the house
-        [(1.55, 0.45), (1.95, 0.5), (2.4, 0.35)],    // Birlikte, 412, gün
+        [],                                           // the days together: no trick (Kaan)
         [(2.9, 0.5), (3.4, 0.45), (3.85, 0.45)],     // the title, your week, hers
         [],
     ]
@@ -831,56 +831,30 @@ private struct WallCollage: View {
             }
         case .days:
             let n = Self.pick(Self.numbers, turn)
-            let first = Self.numbers[0], then = Self.numbers[1]
             // a roomier margin than the others: the real small widget breathes (Kaan: text hugged the edge)
             Ghost(width: w, height: w, radius: w * 0.235, toHeart: toHeart, glint: falloff, inset: 0.2,
                   presence: presence, reveal: reveal, timing: timing) { r in
-                // the label, the number counting up to the days together, "gün"; then all three
-                // erased in reading order and the distance written and counted the same way
-                let labelFont = Font.system(size: 9 * k, weight: .medium)
-                let unitFont = Font.system(size: 8.5 * k)
+                // the label, the number counting up to the days together, "gün"; nothing erased
+                // here (Kaan: only the first version)
+                // one fixed size per value, chosen by its final length (it jumped while counting:
+                // minimumScaleFactor rescaled the text on every new width)
+                let valueFont = Typography.serif((n.value.count >= 5 ? 16.5 : 20) * k)
                 VStack(alignment: .leading, spacing: 0) {
-                    if r.done {
-                        RollText(n.label).font(labelFont)
-                    } else {
-                        ZStack(alignment: .leading) {
-                            Text(first.label).modifier(Written(t: r.at(0, 0.35))).modifier(Erased(t: r.pass(1, 0)))
-                            Text(then.label).modifier(Written(t: r.at(2.85, 0.4)))
-                        }
-                        .font(labelFont)
-                    }
+                    RollText(n.label).font(.system(size: 9 * k, weight: .medium))
+                        .modifier(Written(t: r.at(0, 0.35)))
                     Spacer(minLength: 0)
-                    // 4-digit values ("1.240", "8.412") must keep air to the right edge
-                    // one fixed size per value, chosen by its final length (Kaan: it jumped while
-                    // counting: minimumScaleFactor rescaled the text on every new width)
-                    let valueFont = { (v: String) in Typography.serif((v.count >= 5 ? 16.5 : 20) * k) }
                     Group {
                         if r.done {
-                            RollText(n.value, delay: 0.08).font(valueFont(n.value))
+                            RollText(n.value, delay: 0.08)
                         } else {
-                            ZStack(alignment: .leading) {
-                                Text(Reveal.counting(first.value, r.counted(0.25, 0.8))).monospacedDigit()
-                                    .font(valueFont(first.value))
-                                    .opacity(r.at(0.25, 0.15))
-                                    .modifier(Erased(t: r.pass(1, 1)))
-                                Text(Reveal.counting(then.value, r.counted(3.1, 0.8))).monospacedDigit()
-                                    .font(valueFont(then.value))
-                                    .opacity(r.at(3.1, 0.15))
-                            }
+                            Text(Reveal.counting(n.value, r.counted(0.25, 0.8))).monospacedDigit()
+                                .opacity(r.at(0.25, 0.15))
                         }
                     }
+                    .font(valueFont)
                     .lineLimit(1).fixedSize()
-                    Group {
-                        if r.done {
-                            RollText(n.unit, delay: 0.16)
-                        } else {
-                            ZStack(alignment: .leading) {
-                                Text(first.unit).modifier(Written(t: r.at(0.75, 0.3))).modifier(Erased(t: r.pass(1, 2)))
-                                Text(then.unit).modifier(Written(t: r.at(3.6, 0.3)))
-                            }
-                        }
-                    }
-                    .font(unitFont).opacity(0.7)
+                    RollText(n.unit, delay: 0.16).font(.system(size: 8.5 * k)).opacity(0.7)
+                        .modifier(Written(t: r.at(0.75, 0.3)))
                 }
             }
         case .goal:

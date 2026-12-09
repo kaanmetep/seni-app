@@ -11,8 +11,33 @@ import SwiftUI
 ///
 /// The old who-screen (Sevgilimle. / Arkadaşımla. / Arkadaş grubumla., the mark rewriting itself
 /// as heart / rings / loops) is archived in docs/friend-modes/ for when those modes return.
+/// The first screen with a way past its opening: a tap anywhere on the picture while it is still
+/// playing dissolves to the finished screen (Kaan: don't hold people hostage; those in a hurry
+/// skip, the rest watch). The finished screen is the one shown on coming back.
+struct WelcomeIntro: View {
+    let model: OnboardingModel
+    @State private var take = 0
+
+    var body: some View {
+        ZStack {
+            WelcomeStep(model: model, skipped: take > 0) {
+                Haptics.tick()
+                withAnimation(.easeInOut(duration: 0.7)) { take += 1 }
+            }
+            .id(take)
+            .transition(.opacity)
+        }
+    }
+}
+
 struct WelcomeStep: View {
     let model: OnboardingModel
+    /// Asked to skip the opening (see `WelcomeIntro`).
+    var onSkip: (() -> Void)? = nil
+    /// Shown in place of an opening that was skipped: everything already lit and in place, so
+    /// the dissolve is one move (it went dark, then the words, then the wall lit up again).
+    private let skipped: Bool
+    @State private var openedAt = Date()
     @Environment(\.neonTint) private var tint
     @State private var isOpening: Bool
     @State private var isSignInPending = false
@@ -22,8 +47,14 @@ struct WelcomeStep: View {
     /// The room is dark until the sign switches on.
     @State private var isRoomLit = false
 
-    init(model: OnboardingModel) {
+    init(model: OnboardingModel, skipped: Bool = false, onSkip: (() -> Void)? = nil) {
         self.model = model
+        self.onSkip = onSkip
+        self.skipped = skipped
+        if skipped {
+            _wallGlow = State(initialValue: 1)
+            _isRoomLit = State(initialValue: true)
+        }
         _isOpening = State(initialValue: !model.openingPlayed)
         _camera = State(initialValue: model.openingPlayed ? 1 : 0)
         _dock = State(initialValue: model.openingPlayed ? 1 : 0)
@@ -63,7 +94,7 @@ struct WelcomeStep: View {
         /// (see `WallCollage.arrive`), and only then the title.
         /// The flight's long soft landing looks done ~1 s early; waiting for its very end left
         /// an empty phone on screen.
-        static var widgets: Double { dock + dockDuration - 0.7 }
+        static var widgets: Double { dock + dockDuration - 0.85 }
         static var widgetsDone: Double {
             widgets + WallCollage.revealTotal
         }
@@ -110,14 +141,20 @@ struct WelcomeStep: View {
     private var cameraScale: CGFloat { reduceMotion ? 1 : 1 + WallCollage.zoom * CGFloat(1 - camera) }
 
     /// The title arrives a touch slower and softer than everything else: the title card.
-    private var titleEntrance: Entrance { Entrance(duration: 1.25, distance: 12, blur: 9, stagger: 0) }
+    private var titleEntrance: Entrance {
+        skipped ? Self.inPlace : Entrance(duration: 1.25, distance: 12, blur: 9, stagger: 0)
+    }
 
-    private var wordsEntrance: Entrance { Entrance(duration: 1.0, distance: 10, blur: 4, stagger: 0.09) }
+    private var wordsEntrance: Entrance {
+        skipped ? Self.inPlace : Entrance(duration: 1.0, distance: 10, blur: 4, stagger: 0.09)
+    }
+    /// After a skip nothing rises: it is all simply there as the dissolve ends.
+    private static let inPlace = Entrance(duration: 0.01, distance: 0, blur: 0, stagger: 0)
 
     var body: some View {
         StepScaffold(model: model, showsWordmark: false, wordmarkLightsAt: nil, // the phone's status bar sits there now
                      wordmarkDelay: isOpening ? Opening.wordmark : 0,
-                     bottomDelay: isOpening ? Opening.bottom : 0.2, bottomEntrance: wordsEntrance) {
+                     bottomDelay: isOpening ? Opening.bottom : (skipped ? 0 : 0.2), bottomEntrance: wordsEntrance) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
@@ -178,6 +215,12 @@ struct WelcomeStep: View {
                 words
                     .padding(.bottom, Self.isCompact ? 18 : 30)
             }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                // only while it is still playing, and not in its last moment
+                guard isOpening, Date().timeIntervalSince(openedAt) < Opening.bottom - 0.3 else { return }
+                onSkip?()
+            }
         } aside: {
             TextAction("Davet kodum ya da hesabım var") { isReturningPending = true }
         } action: {
@@ -203,7 +246,7 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Sevgilin,")
                     .displayStyle(Self.isCompact ? 38 : 46)
-                    .rise(0, base: isOpening ? Opening.title : 0.15, titleEntrance)
+                    .rise(0, base: isOpening ? Opening.title : (skipped ? 0 : 0.15), titleEntrance)
                 // fixed again (Kaan 2026-12-08: the turning word is gone, "ekranında" it is);
                 // the word itself carries the sign's light, faintly (see `litWord`)
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -213,7 +256,7 @@ struct WelcomeStep: View {
                     .font(Typography.serifRegular(Self.isCompact ? 38 : 46))
                     .tracking(-0.9)
                     .foregroundStyle(Palette.ink.opacity(0.9))
-                    .rise(0, base: isOpening ? Opening.titleEnd : 0.2, titleEntrance)
+                    .rise(0, base: isOpening ? Opening.titleEnd : (skipped ? 0 : 0.2), titleEntrance)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -223,7 +266,7 @@ struct WelcomeStep: View {
                 .foregroundStyle(Palette.mute)
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
-                .rise(0, base: isOpening ? Opening.subtitle : 0.25, wordsEntrance)
+                .rise(0, base: isOpening ? Opening.subtitle : (skipped ? 0 : 0.25), wordsEntrance)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -275,7 +318,7 @@ struct WelcomeStep: View {
 
     private var sign: some View {
         DockingSign(figure: figure, isOpening: isOpening, reduceMotion: reduceMotion,
-                    camera: camera, dock: dock)
+                    lit: skipped, camera: camera, dock: dock)
     }
 
     /// The sign, drawn fresh on every frame of the camera's pull-back and of its trip home
@@ -290,6 +333,8 @@ struct WelcomeStep: View {
         let figure: ThreadFigure
         let isOpening: Bool
         let reduceMotion: Bool
+        /// Already on (after a skip): not written again.
+        let lit: Bool
         var camera: Double
         var dock: Double
 
@@ -335,6 +380,8 @@ struct WelcomeStep: View {
                             .frame(width: winW, height: winH)
                             .opacity(glass)
                         ThreadMark(figure,
+                                   writesIn: !lit,
+                                   isActive: !lit,
                                    delay: isOpening ? Opening.mark : 0.1,
                                    duration: isOpening ? ThreadMark.openingDuration : 1.55,
                                    width: 4.2,
@@ -568,25 +615,24 @@ private struct WallCollage: View {
     /// status is written "Evde", softly erased and rewritten "İşte"; the number counts up to the
     /// days together, then is erased and becomes the distance. Timings in seconds (see `Reveal`).
     /// Per piece index (medium, days, goal, ring): the pen's time round the edge, and the whole.
-    static let penTimes: [Double] = [0.8, 0.6, 0.95, 0.65]
-    static let revealDurations: [Double] = [5.9, 2.1, 7.75, 1.9]
-    /// What each shows once drawn (its contents index): the status ends on "İşte", the number on
-    /// km, the goals on "Kitap okuma".
-    private static let revealEndsOn = [2, 0, 1, 0]
-    /// Each erase is a pass of the pen's nib taking the line back (see `Erased`; the v6 pencil
-    /// eraser was rejected). Per piece index: (start s after the edge
-    /// closes, length s), in reading order.
+    /// v10 (Kaan: too long a wait): tighter, and only the status card plays its trick; the
+    /// goals are written once.
+    static let penTimes: [Double] = [0.8, 0.55, 0.8, 0.55]
+    static let revealDurations: [Double] = [5.35, 1.75, 3.3, 1.6]
+    /// What each shows once drawn (its contents index): the status ends on "İşte".
+    private static let revealEndsOn = [2, 0, 0, 0]
+    /// Each erase is a pass of the pen's light taking the line back (see `Erased`), one line at a
+    /// time, never two at once. Per piece index: (start s after the edge closes, length s), in
+    /// reading order.
     static let erasePasses: [[(Double, Double)]] = [
-        [(2.1, 0.55), (2.6, 0.45), (2.95, 0.5)],     // Evde, 2 saattir, the house
-        [],                                           // the days together: no trick (Kaan)
-        [(2.9, 0.5), (3.4, 0.45), (3.85, 0.45)],     // the title, your week, hers
-        [],
+        [(1.85, 0.45), (2.3, 0.4), (2.7, 0.4)],      // Evde, 2 saattir, the house
+        [], [], [],
     ]
-    /// Goals: the first week's first day and the beat between days, then the second's (Kaan:
-    /// they went by too fast).
-    static let goalDays: [(base: Double, step: Double)] = [(0.7, 0.13), (4.85, 0.11)]
+    /// Goals: the first day's beat after the edge closes, and the beat between days (Kaan: 0.07
+    /// went by too fast).
+    static let goalDays = (base: 0.7, step: 0.1)
     /// The pen lifts from one and goes to the next.
-    static let revealRest = 0.18
+    static let revealRest = 0.15
     static var revealTotal: Double {
         revealOrder.map { revealDurations[$0] }.reduce(0, +) + revealRest * Double(revealOrder.count - 1)
     }
@@ -691,8 +737,10 @@ private struct WallCollage: View {
             withAnimation(reduceMotion ? .easeOut(duration: 0.7) : .linear(duration: duration)) {
                 reveal[i] = 1
             }
-            if !reduceMotion { Task { await feel(i, duration: duration) } }
+            // a child task: it stops with the opening (a tap that skips it leaves no stray ticks)
+            async let felt: Void = reduceMotion ? () : feel(i, duration: duration)
             try? await Task.sleep(for: .seconds(duration + Self.revealRest))
+            await felt
         }
     }
 
@@ -702,12 +750,10 @@ private struct WallCollage: View {
         let closes = Reveal.touchDown + Self.penTimes[i]
         var beats: [(Double, Bool)] = [(closes, true)]
         if Self.pieces[i].kind == .goal {
-            for (pass, g) in [Self.goals[0], Self.goals[1]].enumerated() {
-                let timing = Self.goalDays[pass]
-                for (row, days) in [g.me, g.her].enumerated() {
-                    for (d, on) in days.enumerated() where on {
-                        beats.append((closes + timing.base + Double(row * 7 + d) * timing.step + 0.05, false))
-                    }
+            let g = Self.goals[0], timing = Self.goalDays
+            for (row, days) in [g.me, g.her].enumerated() {
+                for (d, on) in days.enumerated() where on {
+                    beats.append((closes + timing.base + Double(row * 7 + d) * timing.step + 0.05, false))
                 }
             }
         }
@@ -797,13 +843,13 @@ private struct WallCollage: View {
                             RollText(s.meta, delay: 0.1).font(metaFont).opacity(0.7)
                         } else {
                             ZStack(alignment: .leading) {
-                                Text(first.status).modifier(Written(t: r.at(0.25, 0.5))).modifier(Erased(t: r.pass(0, 0)))
-                                Text(then.status).modifier(Written(t: r.at(3.5, 0.5)))
+                                Text(first.status).modifier(Written(t: r.at(0.25, 0.45))).modifier(Erased(t: r.pass(0, 0)))
+                                Text(then.status).modifier(Written(t: r.at(3.15, 0.45)))
                             }
                             .font(statusFont)
                             ZStack(alignment: .leading) {
-                                Text(first.meta).modifier(Written(t: r.at(0.6, 0.4))).modifier(Erased(t: r.pass(0, 1)))
-                                Text(then.meta).modifier(Written(t: r.at(3.85, 0.45)))
+                                Text(first.meta).modifier(Written(t: r.at(0.55, 0.35))).modifier(Erased(t: r.pass(0, 1)))
+                                Text(then.meta).modifier(Written(t: r.at(3.45, 0.4)))
                             }
                             .font(metaFont).opacity(0.7)
                         }
@@ -816,8 +862,8 @@ private struct WallCollage: View {
                                 .transition(.opacity)
                         } else {
                             ZStack {
-                                first.icon.view(drawn: r.at(0.9, 0.9)).modifier(Erased(t: r.pass(0, 2)))
-                                then.icon.view(drawn: r.at(4.1, 0.7)).modifier(Written(t: r.at(4.1, 0.7)))
+                                first.icon.view(drawn: r.at(0.8, 0.7)).modifier(Erased(t: r.pass(0, 2)))
+                                then.icon.view(drawn: r.at(3.65, 0.6)).modifier(Written(t: r.at(3.65, 0.6)))
                             }
                         }
                     }
@@ -845,40 +891,28 @@ private struct WallCollage: View {
                         if r.done {
                             RollText(n.value, delay: 0.08)
                         } else {
-                            Text(Reveal.counting(n.value, r.counted(0.25, 0.8))).monospacedDigit()
-                                .opacity(r.at(0.25, 0.15))
+                            Text(Reveal.counting(n.value, r.counted(0.2, 0.65))).monospacedDigit()
+                                .opacity(r.at(0.2, 0.15))
                         }
                     }
                     .font(valueFont)
                     .lineLimit(1).fixedSize()
                     RollText(n.unit, delay: 0.16).font(.system(size: 8.5 * k)).opacity(0.7)
-                        .modifier(Written(t: r.at(0.75, 0.3)))
+                        .modifier(Written(t: r.at(0.6, 0.3)))
                 }
             }
         case .goal:
             let g = Self.pick(Self.goals, turn)
-            let first = Self.goals[0], then = Self.goals[1]
             Ghost(width: w, height: w * 0.6, radius: w * 0.12, toHeart: toHeart, glint: falloff,
                   presence: presence, reveal: reveal, timing: timing) { r in
                 // in reading order: the title, "bu hafta", then each row left to right, the
-                // days checked off one by one and its count running up with them. Then the
-                // eraser takes the title and both weeks, and another goal is written the same way.
-                let titleFont = Typography.serif(14 * k)
+                // days checked off one by one and its count running up with them
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline) {
                         // one line, always ("Erken kalkmak" broke "bu hafta" in two, Kaan)
-                        Group {
-                            if r.done {
-                                RollText(g.title)
-                            } else {
-                                ZStack(alignment: .leading) {
-                                    Text(first.title).modifier(Written(t: r.at(0, 0.4))).modifier(Erased(t: r.pass(2, 0)))
-                                    Text(then.title).modifier(Written(t: r.at(4.4, 0.4)))
-                                }
-                            }
-                        }
-                        .font(titleFont)
-                        .lineLimit(1).minimumScaleFactor(0.85)
+                        RollText(g.title).font(Typography.serif(14 * k))
+                            .lineLimit(1).minimumScaleFactor(0.85)
+                            .modifier(Written(t: r.at(0, 0.4)))
                         Spacer(minLength: 6 * k)
                         Text("bu hafta").font(.system(size: 8 * k)).opacity(0.6)
                             .fixedSize()
@@ -886,19 +920,8 @@ private struct WallCollage: View {
                     }
                     Spacer(minLength: 0)
                     VStack(spacing: 7 * k) {
-                        if r.done {
-                            weekRow("Sen", g.me, k: k, row: 0, reveal: r, pass: 0)
-                            weekRow("Ece", g.her, k: k, row: 1, reveal: r, pass: 0)
-                        } else {
-                            ZStack {
-                                weekRow("Sen", first.me, k: k, row: 0, reveal: r, pass: 0, erase: r.pass(2, 1))
-                                weekRow("Sen", then.me, k: k, row: 0, reveal: r, pass: 1)
-                            }
-                            ZStack {
-                                weekRow("Ece", first.her, k: k, row: 1, reveal: r, pass: 0, erase: r.pass(2, 2))
-                                weekRow("Ece", then.her, k: k, row: 1, reveal: r, pass: 1)
-                            }
-                        }
+                        weekRow("Sen", g.me, k: k, row: 0, reveal: r)
+                        weekRow("Ece", g.her, k: k, row: 1, reveal: r)
                     }
                 }
                 .animation(Self.turnAnimation, value: turn)
@@ -935,15 +958,15 @@ private struct WallCollage: View {
                     ring.trim(from: 0.5 - 0.5 * r.draw, to: 0.5 + 0.5 * r.draw)
                         .stroke(Palette.ink.opacity(0.4), style: StrokeStyle(lineWidth: line, lineCap: .round))
                         .opacity(r.draw > 0.001 ? 1 : 0)
-                    ring.trim(from: 0, to: d.fill * r.counted(0, 0.85))
+                    ring.trim(from: 0, to: d.fill * r.counted(0, 0.7))
                         .stroke(Palette.ink, style: StrokeStyle(lineWidth: line, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                        .opacity(r.counted(0, 0.85) > 0.001 ? 1 : 0)
+                        .opacity(r.counted(0, 0.7) > 0.001 ? 1 : 0)
                     VStack(spacing: -1) {
                         Group {
                             if r.p < 1 {
                                 // counts with the gauge
-                                Text(Reveal.counting(d.days, r.counted(0, 0.85))).monospacedDigit()
+                                Text(Reveal.counting(d.days, r.counted(0, 0.7))).monospacedDigit()
                                     .opacity(r.at(0, 0.15))
                             } else {
                                 RollText(d.days)
@@ -951,7 +974,7 @@ private struct WallCollage: View {
                         }
                         .font(Typography.serif(17 * k))
                         Text("gün").font(.system(size: 7.5 * k))
-                            .modifier(Written(t: r.at(0.5, 0.35)))
+                            .modifier(Written(t: r.at(0.4, 0.3)))
                     }
                 }
                 .frame(width: w, height: w)
@@ -966,7 +989,7 @@ private struct WallCollage: View {
                 }
                 Text("Kavuşmaya").font(.system(size: 9 * k, weight: .medium))
                     .fixedSize()
-                    .modifier(Written(t: r.at(0.65, 0.35)))
+                    .modifier(Written(t: r.at(0.5, 0.3)))
             }
             }
             .foregroundStyle(Palette.ink)
@@ -991,11 +1014,10 @@ private struct WallCollage: View {
     /// One person's week, like the real goal tile: name, five days so far + the weekend ahead, count.
     /// Done days are lit pink, the way the real tile lights them (the one place the wall borrows
     /// the sign's color besides the edges, so the feature reads).
-    private func weekRow(_ name: String, _ days: [Bool], k: CGFloat, row: Int, reveal r: Reveal,
-                         pass: Int, erase: Double = 0) -> some View {
+    private func weekRow(_ name: String, _ days: [Bool], k: CGFloat, row: Int, reveal r: Reveal) -> some View {
         let checked = days.filter { $0 }.count
         let drawing = !r.done
-        let timing = Self.goalDays[pass]
+        let timing = Self.goalDays
         // seconds into the entrance when day d is checked
         let beat = { (d: Int) in r.closes + timing.base + Double(row * 7 + d) * timing.step }
         return HStack(spacing: 7 * k) {
@@ -1032,7 +1054,6 @@ private struct WallCollage: View {
                 .font(Typography.serif(15 * k))
                 .frame(width: 12 * k, alignment: .trailing)
         }
-        .modifier(Erased(t: drawing ? erase : 0))
     }
 }
 

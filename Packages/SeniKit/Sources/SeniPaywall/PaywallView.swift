@@ -6,8 +6,8 @@ import SwiftUI
 import UserNotifications
 
 /// The hard paywall, in the house language (v2, Kaan 2026-12-09: the first was empty and vague):
-/// a title like every step's, the three things that open, two plan cards, the trial's promise,
-/// one button.
+/// a title like every step's, their phone's home screen with the widgets on it (v3: the bullet
+/// list said nothing), two plan cards, the trial's promise, one button.
 /// Used as an onboarding step and as the lock when a corner's subscription has lapsed.
 public struct PaywallView: View {
     public enum Mode: Equatable {
@@ -29,6 +29,9 @@ public struct PaywallView: View {
     /// Both the buy button and the subscription watcher can report success: unlock only once,
     /// or onboarding would step twice (past sign-in).
     @State private var didUnlock = false
+    /// How many widgets are on the phone so far (they arrive one by one).
+    @State private var widgetsIn = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.neonTint) private var tint
     @Environment(\.openURL) private var openURL
 
@@ -45,11 +48,10 @@ public struct PaywallView: View {
         VStack(alignment: .leading, spacing: 0) {
             topBar
             header
-                .padding(.top, 10)
-            Spacer(minLength: 20)
-            features
+                .padding(.top, 6)
+            showcase
+                .padding(.top, Self.isCompact ? 10 : 18)
                 .rise(2)
-            Spacer(minLength: 20)
             plans
                 .rise(3)
             Spacer(minLength: 16)
@@ -59,6 +61,7 @@ public struct PaywallView: View {
         .padding(.horizontal, 24)
         .background { light.ignoresSafeArea() }
         .task { await subs.loadProducts() }
+        .task { await fillPhone() }
         .onChange(of: subs.isSubscribed) { _, now in if now { unlockOnce() } }
     }
 
@@ -68,21 +71,12 @@ public struct PaywallView: View {
     /// the level of the rest).
     private var title: (words: String, mark: String) {
         switch mode {
-        case .onboarding: (String(localized: "Her şey hazır"), ".")
+        case .onboarding: (String(localized: "Hep ekranında"), ".")
         case .locked: (String(localized: "Kaldığınız yerden devam edin"), ".")
         }
     }
 
     private var subtitle: LocalizedStringKey { "Tek abonelik, ikinizi de kapsar." }
-
-    /// What opens, in their words: three lines, no more.
-    private var included: [(symbol: String, title: LocalizedStringKey, detail: LocalizedStringKey)] {
-        [
-            ("rectangle.stack.fill", "Kilit ekranında, ana ekranında", "Bütün widget'lar, istediğin kadar"),
-            ("location.fill", "Evde mi, yolda mı, uyuyor mu", "Şu an ne yaptığı, kendiliğinden"),
-            ("trophy.fill", "Sayaçlar, hedefler, ligler", "Sınırsız, ikiniz için"),
-        ]
-    }
 
     // MARK: Pieces
 
@@ -120,7 +114,8 @@ public struct PaywallView: View {
         VStack(alignment: .leading, spacing: 10) {
             (Text(verbatim: title.words) + Text(verbatim: title.mark).foregroundColor(tint.mark.color))
                 .displayStyle(44)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(mode == .onboarding ? 1 : 2)
+                .minimumScaleFactor(0.6)
             Text(subtitle)
                 .font(Typography.body)
                 .foregroundStyle(Palette.ink.opacity(0.62))
@@ -129,35 +124,68 @@ public struct PaywallView: View {
         .rise(1)
     }
 
-    /// What they get: a small lit symbol, a line, a quieter line under it.
-    private var features: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            ForEach(Array(included.enumerated()), id: \.offset) { _, item in
-                HStack(spacing: 14) {
-                    Image(systemName: item.symbol)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(tint.mark.color)
-                        .shadow(color: tint.glow.color.opacity(0.5), radius: 4)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(Palette.surface.opacity(0.9)))
-                        .overlay(Circle().strokeBorder(Palette.hairline))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(Palette.ink)
-                        Text(item.detail)
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(Palette.ink.opacity(0.5))
-                    }
-                }
+    /// The point of it all, shown, not listed (Kaan 2026-12-09: "nobody reads bullet points;
+    /// show how good the widgets look on the phone"): the top of their phone, its home screen
+    /// with the goals, where they are and who's ahead, the widgets settling in one by one. It
+    /// fades out downwards into the plans.
+    private var showcase: some View {
+        GeometryReader { geo in
+            // as large as the room allows: the phone's top ~55% is what shows
+            let width = min(geo.size.width * 0.86, geo.size.height / (PhoneMock<EmptyView>.aspect * 0.55))
+            PhoneMock(width: width) { homeScreen }
+                .frame(width: width, height: geo.size.height, alignment: .top)
+                .clipped()
+                .mask(LinearGradient(stops: [.init(color: .white, location: 0),
+                                             .init(color: .white, location: 0.72),
+                                             .init(color: .clear, location: 1)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(maxWidth: .infinity)
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    /// A home screen, in real iPhone points (see `PhoneMock`).
+    private var homeScreen: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            WeekWidget(title: String(localized: "Spor"), me: [true, false, true, true],
+                       them: [true, true, false, true], otherName: Self.other)
+                .frame(width: 338, height: 158)
+                .modifier(Settle(shown: widgetsIn > 0))
+            HStack(spacing: 22) {
+                PersonWidget(StatusTile(name: Self.other, icon: .home, status: String(localized: "Evde"),
+                                        meta: String(localized: "4 saattir")))
+                    .frame(width: 158, height: 158)
+                    .modifier(Settle(shown: widgetsIn > 1))
+                LeagueWidget(title: String(localized: "Bulaşık"), them: 5, me: 3, otherName: Self.other)
+                    .frame(width: 158, height: 158)
+                    .modifier(Settle(shown: widgetsIn > 2))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(width: 338, alignment: .leading)
+        .padding(.top, 66)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// A short screen (SE): tighter rows so the phone keeps its room.
+    private static let isCompact = UIScreen.main.bounds.height < 700
+
+    /// The example person (their names come after the paywall).
+    private static let other = "Ece"
+
+    private func fillPhone() async {
+        guard widgetsIn == 0 else { return }
+        if reduceMotion { widgetsIn = 3; return }
+        try? await Task.sleep(for: .seconds(0.6))
+        for i in 1...3 {
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.9)) { widgetsIn = i }
+            try? await Task.sleep(for: .seconds(0.45))
+        }
     }
 
     /// Two plans, one above the other; the chosen one lit at its edge.
     private var plans: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: Self.isCompact ? 8 : 10) {
             planRow(.yearly)
             planRow(.monthly)
         }
@@ -211,7 +239,7 @@ public struct PaywallView: View {
                 }
             }
             .padding(.horizontal, 18)
-            .padding(.vertical, 16)
+            .padding(.vertical, Self.isCompact ? 11 : 16)
             .background(shape.fill(Palette.surface.opacity(isOn ? 0.95 : 0.45)))
             .overlay(shape.strokeBorder(isOn ? tint.mark.color.opacity(0.85) : Palette.hairline, lineWidth: isOn ? 1.2 : 1))
             .shadow(color: tint.glow.color.opacity(isOn ? 0.22 : 0), radius: 16)
@@ -310,6 +338,16 @@ public struct PaywallView: View {
         guard !didUnlock else { return }
         didUnlock = true
         onUnlocked()
+    }
+}
+
+/// A widget settling onto the phone: a quiet fade as it rises a few points into place.
+private struct Settle: ViewModifier {
+    let shown: Bool
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 10)
     }
 }
 

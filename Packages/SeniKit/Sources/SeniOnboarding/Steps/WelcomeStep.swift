@@ -251,7 +251,7 @@ struct WelcomeStep: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .accessibilityElement(children: .combine)
-            Text("Evde mi, yolda mı, uyudu mu.\nKaçıncı gününüz, kavuşmaya kaç gün var.\nAranızdaki her küçük şey, bir bakışta.")
+            Text("Evde mi, yolda mı, uyudu mu.\nKaçıncı gününüz, kavuşmaya kaç gün var.\nAranızdaki her küçük şey, her an ekranında.")
                 .font(Typography.body)
                 .foregroundStyle(Palette.mute)
                 .lineSpacing(4)

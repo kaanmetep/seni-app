@@ -22,6 +22,9 @@ struct GroupsStep: View {
     @State private var swelled = false
     /// The intro plays slowly once; after that everything is already there.
     @State private var instant = false
+    /// "Başlayalım" pressed: everything but the first name folds up into it, before it moves
+    /// (Kaan 2026-12-09: the words sinking out of focus while the name slid up over them).
+    @State private var folded = false
     /// "Geç" is on offer: from a moment after the page arrives until the last name comes
     /// (Kaan 2026-12-09: moved here from the first screen).
     @State private var skipOffered = false
@@ -71,6 +74,8 @@ struct GroupsStep: View {
                         .frame(maxWidth: 330, alignment: .leading)
                         .padding(.top, 10)
                         .padding(.bottom, 26)
+                        .modifier(Fold(amount: folded ? 1 : 0, rows: -1))
+                        .animation(Motion.ease(0.7), value: folded)
                         .transition(.asymmetric(insertion: .opacity,
                                                 removal: AnyTransition.opacity.combined(with: .offset(y: -14))
                                                     .animation(Motion.ease(0.9))))
@@ -78,6 +83,10 @@ struct GroupsStep: View {
                 ForEach(TrackerGroup.allCases) { group in
                     if !choosing || group == active {
                         row(group)
+                            .modifier(Fold(amount: folded && group != active ? 1 : 0,
+                                           rows: group.rawValue - active.rawValue))
+                            .animation(Motion.ease(0.75).delay(folded ? 0.09 * Double(abs(group.rawValue - active.rawValue)) : 0),
+                                       value: folded)
                             .transition(departure(group.rawValue))
                     }
                     if choosing && group == active {
@@ -252,6 +261,8 @@ struct GroupsStep: View {
                     }
                 }
                 .padding(.top, 4)
+                .opacity(folded ? 0 : 1)
+                .animation(Motion.ease(0.6), value: folded)
                 .transition(.opacity)
             }
         }
@@ -434,7 +445,10 @@ struct GroupsStep: View {
             // the first name swells and lights up, a thread of light draws itself under it…
             withAnimation(Motion.ease(0.9)) { swelled = true }
             Haptics.signature(for: model.draft.kind.figure)
-            try? await Task.sleep(for: .seconds(1.0))
+            try? await Task.sleep(for: .seconds(0.45))
+            // the rest folds up into it, nearest first, and is gone before it moves
+            folded = true
+            try? await Task.sleep(for: .seconds(1.05))
             // …then the sentence and the other names leave one after another (falling softly
             // out of focus) while it rises to the top of its own slide
             departing = true
@@ -442,6 +456,7 @@ struct GroupsStep: View {
             model.groupsPlayed = true
             try? await Task.sleep(for: .seconds(1.6))
             departing = false
+            folded = false
         }
     }
 
@@ -467,6 +482,7 @@ struct GroupsStep: View {
             // back to the four names, already in place
             instant = true
             introDone = true
+            folded = false
             withAnimation(Motion.ease(0.8)) {
                 choosing = false
                 swelled = false
@@ -574,9 +590,21 @@ private struct Depart: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(1 - amount)
-            .blur(radius: 10 * amount)
-            .offset(y: 26 * amount)
-            .scaleEffect(1 - 0.04 * amount, anchor: .leading)
+    }
+}
+
+/// Folding up into the first name: drawn up toward it (further for rows further away), a
+/// little smaller, softening and fading, so the list gathers into the one name that goes on.
+private struct Fold: ViewModifier {
+    let amount: Double
+    /// How many rows below the first name (negative: above it).
+    let rows: Int
+    func body(content: Content) -> some View {
+        content
+            .opacity(1 - amount)
+            .blur(radius: 3 * amount)
+            .scaleEffect(1 - 0.06 * amount, anchor: rows < 0 ? .bottomLeading : .topLeading)
+            .offset(y: -CGFloat(rows) * 22 * amount)
     }
 }
 
@@ -631,6 +659,11 @@ private struct PlaceWord: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
+            // the longest word holds the room, so the title beside it never moves
+            // (Kaan: "Konum" shifted every time the word changed)
+            ForEach(Self.places.indices, id: \.self) { i in
+                Text(verbatim: Self.places[i].word).hidden()
+            }
             Text(verbatim: Self.places[index].word)
                 .id(index)
                 .transition(.asymmetric(

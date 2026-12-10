@@ -87,6 +87,191 @@ struct GroupGlyph: View {
     }
 }
 
+// MARK: The intro's backdrop
+
+/// Where the intro's names and rows are (for `IntroBackdrop`).
+struct IntroAnchors: PreferenceKey {
+    static let defaultValue: [String: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
+/// Behind the groups' intro (Kaan, 2026-12-09: the page was bare; "while Şu an comes, its
+/// things draw themselves in the background, more with every group, until the whole page is
+/// drawn — quiet lines, the focus stays on the names").
+///
+/// As each name writes itself in, a few more of its things are drawn beside it, to the right of
+/// the name, in hairlines far below the text in weight: the moon, the alarm clock and the
+/// battery beside "Şu an.", the map pins and the hourglass beside "Sayılar.", and so on. Each
+/// is drawn by a pen whose fresh ink is the tint and cools to ink behind it. When the four are
+/// there, one thread runs across the empty foot of the page and becomes the heart, the app's
+/// own mark: everything they follow, tied up in one line. The heart takes one slow breath of
+/// pink and keeps a little of it: the page's one place of colour at rest.
+struct IntroBackdrop: View {
+    let anchors: [String: Anchor<CGRect>]
+    let proxy: GeometryProxy
+    let figure: ThreadFigure
+    /// When each group's things start drawing; nil = already drawn.
+    let starts: [TrackerGroup: Double]?
+    /// When the thread at the foot starts; nil = already drawn.
+    let finaleAt: Double?
+
+    var body: some View {
+        let size = proxy.size
+        ZStack(alignment: .topLeading) {
+            ForEach(TrackerGroup.allCases) { group in
+                if let name = anchors["name-\(group.rawValue)"].map({ proxy[$0] }) {
+                    ForEach(Array(Self.layout(group, beside: name, width: size.width).enumerated()), id: \.offset) { order, item in
+                        InkDrawing(shape: Sketch(draw: item.frame.draw, viewport: item.frame.viewport),
+                                   delay: starts.map { ($0[group] ?? 0) + Double(order) * 0.45 })
+                            .frame(width: item.rect.width, height: item.rect.height)
+                            .position(x: item.rect.midX, y: item.rect.midY)
+                    }
+                }
+            }
+            if let last = anchors["row-\(TrackerGroup.leagues.rawValue)"].map({ proxy[$0] }) {
+                // in the clear air between the last row and the bottom row (never behind the button)
+                let top = last.maxY + 8
+                let height = min(max(0, size.height - 6 - top), 150)
+                if height > 44 {
+                    FootThread(figure: figure, delay: finaleAt)
+                        .frame(width: size.width + 56, height: height)
+                        .position(x: size.width / 2, y: top + height / 2)
+                }
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Which of a group's things go beside its name (the row already has the first one on its
+    /// left), and their share of the room.
+    private static func picks(_ group: TrackerGroup) -> [(index: Int, share: CGFloat)] {
+        switch group {
+        case .now: [(1, 0.3), (2, 0.36), (3, 0.34)]
+        case .numbers: [(1, 0.66), (2, 0.34)]
+        case .goals: [(2, 1)]
+        case .leagues: [(1, 0.34), (2, 0.3), (3, 0.36)]
+        }
+    }
+
+    /// The things beside a name: from a little after the name to the text's right edge, standing on
+    /// one line a little under the name's baseline, none taller than the name.
+    private static func layout(_ group: TrackerGroup, beside name: CGRect, width: CGFloat)
+        -> [(frame: Scene.Frame, rect: CGRect)] {
+        let motifs = Scene.motifs(group)
+        // inside the page's margin, like the text (bleeding off the edge looked misaligned)
+        let x0 = name.maxX + 26, x1 = width - 2
+        guard x1 - x0 > 40 else { return [] }
+        let ground = name.maxY - 6
+        let tallest = name.height * 0.78
+        var x = x0
+        var out: [(Scene.Frame, CGRect)] = []
+        for pick in picks(group) where pick.index < motifs.count {
+            let frame = motifs[pick.index]
+            let room = (x1 - x0) * pick.share
+            let aspect = frame.viewport.height / frame.viewport.width
+            let w = min(room * 0.86, tallest / aspect), h = w * aspect
+            out.append((frame, CGRect(x: x + (room - w) / 2, y: ground - h, width: w, height: h)))
+            x += room
+        }
+        return out
+    }
+}
+
+/// A hairline drawing penned in: ink at a whisper behind the text, the stretch just drawn in
+/// the tint, cooling as the pen moves on.
+private struct InkDrawing<S: Shape>: View {
+    let shape: S
+    let delay: Double?
+    @State private var t: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Inked(shape: shape, t: t)
+            .task {
+                guard let delay, !reduceMotion else { t = 1; return }
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 1.5)) { t = 1 }
+            }
+    }
+
+    private struct Inked: View, Animatable {
+        let shape: S
+        var t: Double
+        var animatableData: Double { get { t } set { t = newValue } }
+        @Environment(\.neonTint) private var tint
+
+        var body: some View {
+            let style = StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round)
+            ZStack {
+                shape.trim(from: 0, to: t).stroke(Palette.ink.opacity(0.17), style: style)
+                if t > 0, t < 1 {
+                    shape.trim(from: max(0, t - 0.14), to: t)
+                        .stroke(tint.glow.color.opacity(0.55), style: style)
+                        .shadow(color: tint.glow.color.opacity(0.5), radius: 3)
+                }
+            }
+        }
+    }
+}
+
+/// The thread across the foot of the page, the heart in its middle: drawn left to right like
+/// the opening's sign, then one slow breath of the tint, and a little of it stays.
+private struct FootThread: View {
+    let figure: ThreadFigure
+    let delay: Double?
+    @State private var t: Double = 0
+    @State private var warmth: Double = 0
+    @Environment(\.neonTint) private var tint
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Thread(figure: figure, t: t, warmth: warmth, tint: tint)
+            .task {
+                guard let delay, !reduceMotion else { t = 1; warmth = 0.35; return }
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
+                withAnimation(.timingCurve(0.45, 0.05, 0.3, 1, duration: 2.8)) { t = 1 }
+                try? await Task.sleep(for: .seconds(2.6))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 1.1)) { warmth = 1 }
+                try? await Task.sleep(for: .seconds(1.1))
+                withAnimation(.easeInOut(duration: 2.2)) { warmth = 0.35 }
+            }
+    }
+
+    private struct Thread: View, Animatable {
+        let figure: ThreadFigure
+        var t: Double
+        var warmth: Double
+        let tint: NeonTint
+        var animatableData: AnimatablePair<Double, Double> {
+            get { AnimatablePair(t, warmth) }
+            set { t = newValue.first; warmth = newValue.second }
+        }
+
+        var body: some View {
+            ZStack {
+                ThreadSegment(figure, to: t, width: 1.3).fill(Palette.ink.opacity(0.2))
+                // the warmth: the same line in the tint, glowing
+                ThreadSegment(figure, to: t, width: 1.5)
+                    .fill(tint.glow.color)
+                    .shadow(color: tint.glow.color.opacity(0.8), radius: 6)
+                    .opacity(0.7 * warmth)
+                if t > 0, t < 1 {
+                    ThreadSegment(figure, from: t - 0.06, to: t, width: 1.6)
+                        .fill(tint.glow.color.opacity(0.7))
+                        .shadow(color: tint.glow.color.opacity(0.6), radius: 4)
+                }
+            }
+        }
+    }
+}
+
 // MARK: Drawing
 
 /// Maps the 390 × 320 drawing sheet (horizon at y = 200) onto the view.

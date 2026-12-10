@@ -105,9 +105,7 @@ public enum TrackerCatalog {
         }
     }
 
-    /// Pre-selected on first view so the screen never starts empty: only the "since" counter
-    /// (the countdown sits right next to it but waits to be chosen).
-    public static func defaultSelection(for kind: ConnectionKind) -> Set<Tracker.ID> {
-        Set(suggestions(for: kind).filter { $0.style == .daysSince }.prefix(1).map(\.id))
-    }
+    /// Nothing pre-selected: every choice is theirs (Kaan 2026-12-09). Screens that need
+    /// something to show fall back to the "since" counter themselves.
+    public static func defaultSelection(for kind: ConnectionKind) -> Set<Tracker.ID> { [] }
 }

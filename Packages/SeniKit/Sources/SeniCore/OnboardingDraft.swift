@@ -11,11 +11,11 @@ public struct OnboardingDraft: Codable, Equatable, Sendable {
     public var since: Date
     public var inviteCode: String
     public var isFinished: Bool
-    /// "Şu an." choices; nil = never touched (only "Konum" on). Optional so older drafts still decode.
+    /// "Şu an." choices; nil = never touched (nothing on). Optional so older drafts still decode.
     public var liveShares: Set<LiveShare>?
 
     public var chosenLive: Set<LiveShare> {
-        get { liveShares ?? [.place] }
+        get { liveShares ?? [] }
         set { liveShares = newValue }
     }
 

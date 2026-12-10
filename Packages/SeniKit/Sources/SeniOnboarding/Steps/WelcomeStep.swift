@@ -107,6 +107,9 @@ struct WelcomeStep: View {
     /// When "ekranında" started to crackle on; done once it has settled.
     @State private var wordOnAt: Date?
     @State private var crackleDone = false
+    /// When the title started to switch on (the widgets done); and once it all holds.
+    @State private var titleAt: Date?
+    @State private var titleSettled = false
 
     /// The seni icon's place on the home screen, relative to the sign's center (first column,
     /// second row, under the top widgets), its size, and how much of it the heart fills (as in
@@ -234,19 +237,24 @@ struct WelcomeStep: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: Self.isCompact ? 12 : 16) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Sevgilin,")
+                // the title switches on letter by letter like "ekranında" (Kaan 2026-12-09), in
+                // plain ink: the pink light stays that word's own
+                titleWord("Sevgilin,", at: Opening.title)
                     .displayStyle(Self.isCompact ? 38 : 46)
-                    .later(wordsReady) { $0.rise(0, base: after(Opening.title, else: 0.15), titleEntrance) }
+                    .later(wordsReady) { $0.rise(0, base: after(Opening.title, else: 0.15), crackles ? Self.inPlace : titleEntrance) }
                 // fixed again (Kaan 2026-12-08: the turning word is gone, "ekranında" it is);
                 // the word itself carries the sign's light, faintly (see `litWord`)
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(verbatim: "hep ")
+                    titleWord("hep ", at: Opening.titleEnd)
                     litWord("ekranında")
                 }
                     .font(Typography.serifRegular(Self.isCompact ? 38 : 46))
                     .tracking(-0.9)
                     .foregroundStyle(Palette.ink.opacity(0.9))
-                    .later(wordsReady) { $0.rise(0, base: after(Opening.titleEnd, else: 0.2), titleEntrance) }
+                    .later(wordsReady) { $0.rise(0, base: after(Opening.titleEnd, else: 0.2), crackles ? Self.inPlace : titleEntrance) }
+            }
+            .task(id: widgetsDone) {
+                if crackles, widgetsDone, titleAt == nil { titleAt = .now }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -259,6 +267,28 @@ struct WelcomeStep: View {
                 .later(wordsReady) { $0.rise(0, base: after(Opening.subtitle, else: 0.25), wordsEntrance) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The title's words switch on as the sign's did (opening only; coming back, or with
+    /// Reduce Motion, they rise in as before).
+    private var crackles: Bool { isOpening && !reduceMotion }
+
+    /// "Sevgilin," and "hep": the same letter-by-letter switch-on as "ekranında" (see `Crackle`),
+    /// from `start` on the opening's clock, without its pink light or its tired letter.
+    @ViewBuilder
+    private func titleWord(_ word: String, at start: Double) -> some View {
+        if crackles {
+            TimelineView(.animation(paused: titleAt == nil || titleSettled)) { context in
+                let t = titleAt.map { context.date.timeIntervalSince($0) - (start - Opening.widgetsDone) } ?? -1
+                Text(verbatim: word)
+                    .modifier(CrackleText(t: t, fixed: nil, letters: word.count, tired: false))
+                    .onChange(of: start == Opening.titleEnd && t >= Crackle.settled + 0.3) { _, done in
+                        if done { titleSettled = true }
+                    }
+            }
+        } else {
+            Text(verbatim: word)
+        }
     }
 
     /// "ekranında", a neon word (Kaan: the nostalgic crackle of a faulty sign, and its own
@@ -1104,7 +1134,7 @@ enum Crackle {
     /// Elegant version (Kaan: calmer, smoother): no hard steps. Each letter comes up softly, a
     /// little after the one before it; some catch their breath once on the way (a soft dip);
     /// the tired letter gives one last small flutter after the rest. All curves, no cuts.
-    static func light(_ i: Int, of n: Int, at t: Double) -> Double {
+    static func light(_ i: Int, of n: Int, at t: Double, tired: Bool = true) -> Double {
         guard t >= 0 else { return 0 }
         if t >= settled { return 1 }
         let onAt = 0.05 + Double(i) * 0.07 + noise(i, 1) * 0.12
@@ -1114,7 +1144,7 @@ enum Crackle {
             v *= 1 - 0.55 * dip(t, at: onAt + 0.14 + noise(i, 3) * 0.08, width: 0.045)
         }
         // the tired letter's last flutter
-        if i == bad {
+        if tired, i == bad {
             v *= 1 - 0.6 * dip(t, at: 0.98, width: 0.05) - 0.3 * dip(t, at: 1.1, width: 0.035)
         }
         return max(0, v)
@@ -1128,14 +1158,16 @@ private struct CrackleText: ViewModifier {
     /// Set to skip the crackle (coming back, Reduce Motion): just this light.
     let fixed: Double?
     let letters: Int
+    /// Whether one letter flutters at the end ("ekranında" only).
+    var tired = true
 
     func body(content: Content) -> some View {
         if let fixed {
             content.opacity(fixed)
         } else if #available(iOS 18, macOS 15, *) {
-            content.textRenderer(CrackleRenderer(t: t))
+            content.textRenderer(CrackleRenderer(t: t, tired: tired))
         } else {
-            let mean = (0..<max(letters, 1)).map { Crackle.light($0, of: letters, at: t) }.reduce(0, +) / Double(max(letters, 1))
+            let mean = (0..<max(letters, 1)).map { Crackle.light($0, of: letters, at: t, tired: tired) }.reduce(0, +) / Double(max(letters, 1))
             content.opacity(mean)
         }
     }
@@ -1144,6 +1176,7 @@ private struct CrackleText: ViewModifier {
 @available(iOS 18, macOS 15, *)
 private struct CrackleRenderer: TextRenderer {
     let t: Double
+    let tired: Bool
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
         var i = 0
         let n = layout.flatMap { $0 }.reduce(0) { $0 + $1.count }
@@ -1151,7 +1184,7 @@ private struct CrackleRenderer: TextRenderer {
             for run in line {
                 for glyph in run {
                     var c = ctx
-                    c.opacity = Crackle.light(i, of: n, at: t)
+                    c.opacity = Crackle.light(i, of: n, at: t, tired: tired)
                     c.draw(glyph)
                     i += 1
                 }

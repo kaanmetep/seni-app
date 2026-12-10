@@ -75,7 +75,6 @@ public final class OnboardingModel {
         // drop selections of trackers that no longer exist (the catalog changes between builds)
         let valid = Set(trackerOptions.map(\.id))
         if !draft.trackerIDs.isSubset(of: valid) { draft.trackerIDs.formIntersection(valid) }
-        if draft.trackerIDs.isEmpty { draft.trackerIDs = TrackerCatalog.defaultSelection(for: draft.kind) }
         #if DEBUG
         // Debug only: `-seniStep 4` launches straight onto a screen (for screenshots).
         let args = ProcessInfo.processInfo.arguments

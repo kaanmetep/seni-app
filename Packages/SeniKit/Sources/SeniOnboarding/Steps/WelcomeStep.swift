@@ -906,9 +906,10 @@ private struct WallCollage: View {
     /// The small one beside the status: a league (Kaan 2026-12-09: the day counts are for the
     /// lock screen; here, who's ahead).
     private static let numbers: [(label: String, value: String, unit: String)] = [
-        ("Tuvalet ligi", "5 · 3", "Ece önde"),
-        ("Bulaşık ligi", "4 · 6", "sen öndesin"),
-        ("Tuvalet ligi", "6 · 3", "Ece önde"),
+        // not the toilet league here (Kaan 2026-12-09)
+        ("Bulaşık ligi", "5 · 3", "Ece önde"),
+        ("Ne yesek", "4 · 6", "sen öndesin"),
+        ("Bulaşık ligi", "6 · 3", "Ece önde"),
         ("Geç kalma", "2 · 1", "Ece önde"),
     ]
     /// Days until they meet, and how full the ring is.

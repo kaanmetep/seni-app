@@ -5,89 +5,100 @@ import SwiftUI
 import UIKit
 #endif
 
-/// "Ece'yi çağır." The key on a tile, the exact message they'll get, and one big way to send it.
+/// "Ece'yi çağır." v2 (Kaan 2026-12-10: "not good at all; no heart here"), in the sign-in
+/// screen's language: one group in the middle with a clear order. The title, a quieter second
+/// line saying what the key does, the key itself set big as the centre of the screen (tap to
+/// copy), one wide button to send it, and a small way to do it later.
 struct InviteStep: View {
     let model: OnboardingModel
     @State private var copied = 0
 
     private var rawCode: String { model.inviteCode ?? model.draft.inviteCode }
     private var code: String { InviteCode.display(rawCode) }
+    private var other: String { model.draft.otherName.trimmed }
 
     var body: some View {
         StepScaffold(model: model, showsWordmark: true) {
-            VStack(alignment: .leading, spacing: 0) {
-                SignMark(figure: model.draft.kind.figure, writesIn: false)
-                    .padding(.top, 6)
-                    .rise(0)
-                Spacer(minLength: 8)
-                Title(verbatim: model.copy.inviteTitle, size: 52)
-                    .rise(0)
-                Subtitle(model.copy.inviteSubtitle)
-                    .padding(.top, 12)
-                    .rise(1)
-                keyTile
-                    .padding(.top, 28)
-                    .padding(.horizontal, -8)
-                    .rise(2)
-                messageTile
-                    .padding(.top, 10)
-                    .padding(.horizontal, -8)
-                    .rise(3)
-                Spacer(minLength: 20)
-            }
-        } aside: {
-            TextAction("Sonra gönderirim", action: model.finish)
-        } action: {
-            ShareLink(item: model.copy.inviteURL(rawCode), message: Text(verbatim: model.copy.shareMessage(rawCode)),
-                      preview: ShareInvite.preview(code: code)) {
-                GoLabel("Davet et")
-            }
-            .buttonStyle(PressStyle())
-        }
-    }
-
-    private var keyTile: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            TileCaption("Anahtar")
-            HStack(alignment: .lastTextBaseline) {
-                Text(verbatim: code)
-                    .font(Typography.serif(38))
-                    .tracking(3)
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .textSelection(.enabled)
-                Spacer(minLength: 10)
-                Button {
-                    #if canImport(UIKit)
-                    UIPasteboard.general.string = model.copy.shareMessage(rawCode)
-                    #endif
-                    copied += 1
-                } label: {
-                    TileChip(copied > 0 ? "Kopyalandı" : "Kopyala", systemImage: copied > 0 ? "checkmark" : "doc.on.doc")
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                VStack(spacing: 10) {
+                    GroupWord(text: model.copy.inviteTitle.replacingOccurrences(of: "\n", with: " "),
+                              size: 44, lit: false, delay: 0.3)
+                    Text("Kodu girdiği an birbirinizi görmeye başlarsınız.")
+                        .font(Typography.serif(21))
+                        .foregroundStyle(Palette.ink.opacity(0.7))
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 12)
+                        .rise(0, base: 0.8)
                 }
-                .buttonStyle(TilePressStyle())
-                .sensoryFeedback(.success, trigger: copied)
+                key
+                    .padding(.top, 34)
+                    .rise(1, base: 1.0)
+                ShareLink(item: model.copy.inviteURL(rawCode), message: Text(verbatim: model.copy.shareMessage(rawCode)),
+                          preview: ShareInvite.preview(code: code)) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 15, weight: .medium))
+                        Text("Davet gönder")
+                    }
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Palette.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 56)
+                    .background(Capsule().fill(Palette.ink))
+                    .shadow(color: model.tint.glow.color.opacity(0.22), radius: 22)
+                }
+                .buttonStyle(PressStyle())
+                .padding(.top, 28)
+                .rise(2, base: 1.0)
+                TextAction("Sonra gönderirim", action: model.finish)
+                    .padding(.top, 20)
+                    .rise(3, base: 1.0)
+                Spacer(minLength: 0)
             }
-            .padding(.top, 4)
+            .frame(maxWidth: .infinity)
+        } action: {
+            EmptyView()
         }
-        .tile(padding: 18, glow: 0.75, glowAt: .topTrailing)
-        .fixedSize(horizontal: false, vertical: true)
-        .animation(Motion.ease(0.4), value: copied)
     }
 
-    /// The message exactly as it will arrive, so sending it feels safe.
-    private var messageTile: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TileCaption("Gidecek mesaj")
-            Text(verbatim: model.copy.shareMessage(rawCode))
-                .font(.system(size: 13.5))
-                .foregroundStyle(Palette.ink.opacity(0.78))
-                .lineSpacing(3)
-                .fixedSize(horizontal: false, vertical: true)
+    /// The key, big, the one thing to look at; a tap copies the whole message.
+    private var key: some View {
+        Button {
+            #if canImport(UIKit)
+            UIPasteboard.general.string = model.copy.shareMessage(rawCode)
+            #endif
+            copied += 1
+        } label: {
+            VStack(spacing: 10) {
+                Text("Anahtar").captionStyle()
+                Text(verbatim: code)
+                    .font(Typography.serif(40))
+                    .tracking(4)
+                    .foregroundStyle(Palette.ink)
+                    .shadow(color: model.tint.glow.color.opacity(0.28), radius: 26)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                HStack(spacing: 6) {
+                    Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(copied > 0 ? "Kopyalandı" : "Dokun, kopyala")
+                        .font(.system(size: 13, weight: .medium))
+                }
+                .foregroundStyle(copied > 0 ? model.tint.mark.color : Palette.mute)
+                .contentTransition(.opacity)
+            }
+            .padding(.vertical, 22)
+            .frame(maxWidth: .infinity)
+            .background(TileSurface(glow: 0.6, glowAt: .top))
+            .contentShape(Rectangle())
         }
-        .tile(padding: 18)
-        .fixedSize(horizontal: false, vertical: true)
+        .buttonStyle(PressStyle())
+        .sensoryFeedback(.success, trigger: copied)
+        .animation(Motion.ease(0.35), value: copied)
+        .accessibilityLabel(Text("Anahtar \(code), kopyala"))
     }
 }
 

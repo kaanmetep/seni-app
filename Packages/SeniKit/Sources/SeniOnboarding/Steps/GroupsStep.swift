@@ -22,6 +22,11 @@ struct GroupsStep: View {
     @State private var swelled = false
     /// The intro plays slowly once; after that everything is already there.
     @State private var instant = false
+    /// "Geç" is on offer: from a moment after the page arrives until the last name comes
+    /// (Kaan 2026-12-09: moved here from the first screen).
+    @State private var skipOffered = false
+    /// Each skip dissolves the intro to its finished state (see `skip`).
+    @State private var take = 0
     /// Which place the "Konum" cell is showing (its word and its drawing turn together).
     @State private var placeIndex = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -106,6 +111,8 @@ struct GroupsStep: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: choosing ? .top : .center)
             .padding(.bottom, choosing ? 0 : 30)
+            .id(take)
+            .transition(.opacity)
         } aside: {
             if choosing {
                 Text("\(chosenCount) seçildi")
@@ -123,6 +130,7 @@ struct GroupsStep: View {
                     .allowsHitTesting(introDone && !swelled)
                     .animation(Motion.ease(introDone && !swelled ? 0.6 : 0.35), value: swelled)
                     .animation(Motion.ease(0.6), value: introDone)
+                skipButton
                 // …and "Tamam" comes once the slide has settled
                 GoButton(active == .leagues ? "Bitti" : "Tamam", action: done)
                     .opacity(choosing ? 1 : 0)
@@ -131,6 +139,46 @@ struct GroupsStep: View {
             }
         }
         .task { await playIntro() }
+        .task { await offerSkip() }
+    }
+
+    /// "Geç" (the way films do "Skip Intro"): a quiet word in the very spot where "Başlayalım"
+    /// will be. Pressed, the intro dissolves to its finished state and the finger is right on
+    /// the button.
+    private var skipButton: some View {
+        let shown = skipOffered && !introDone
+        return Button(action: skip) {
+            Text("Geç")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Palette.mute)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .opacity(shown ? 0.75 : 0)
+        .animation(.easeInOut(duration: 0.8), value: shown)
+        .allowsHitTesting(shown)
+    }
+
+    private func offerSkip() async {
+        guard !instant, !model.groupsPlayed, !reduceMotion else { return }
+        try? await Task.sleep(for: .seconds(1.0))
+        guard !Task.isCancelled, !introDone else { return }
+        skipOffered = true
+        // gone as the last name arrives: from there the rest is a moment away
+        try? await Task.sleep(for: .seconds(Self.nameDelay(.leagues) - 1.0))
+        skipOffered = false
+    }
+
+    private func skip() {
+        Haptics.tick()
+        skipOffered = false
+        withAnimation(.easeInOut(duration: 0.8)) {
+            instant = true
+            take += 1
+        }
+        withAnimation(Motion.ease(0.6).delay(0.5)) { introDone = true }
     }
 
     private var chosenCount: Int {
@@ -372,10 +420,11 @@ struct GroupsStep: View {
         for group in TrackerGroup.allCases {
             let wait = Self.nameDelay(group) - (group.rawValue == 0 ? 0 : Self.nameDelay(TrackerGroup(rawValue: group.rawValue - 1)!))
             try? await Task.sleep(for: .seconds(wait))
-            if Task.isCancelled { return }
+            if Task.isCancelled || instant { return }
             Haptics.softBeat()
         }
         try? await Task.sleep(for: .seconds(1.7))
+        if instant { return }
         introDone = true
     }
 

@@ -56,7 +56,7 @@ public struct OnboardingFlow: View {
     private func screen(for step: OnboardingStep) -> some View {
         switch step {
         case .who:
-            WelcomeIntro(model: model)
+            WelcomeStep(model: model)
         case .groups: GroupsStep(model: model)
         case .preview: PreviewStep(model: model)
         case .paywall: model.services.paywall(model.draft.kind, { model.goNext() }, { model.goBack() })

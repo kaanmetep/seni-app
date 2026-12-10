@@ -11,23 +11,6 @@ import SwiftUI
 ///
 /// The old who-screen (Sevgilimle. / Arkadaşımla. / Arkadaş grubumla., the mark rewriting itself
 /// as heart / rings / loops) is archived in docs/friend-modes/ for when those modes return.
-/// The first screen, with a way past its opening: "Geç" dissolves to the finished screen
-/// (the one shown on coming back), already lit, in one move.
-struct WelcomeIntro: View {
-    let model: OnboardingModel
-    @State private var take = 0
-
-    var body: some View {
-        ZStack {
-            WelcomeStep(model: model, skipped: take > 0) {
-                withAnimation(.easeInOut(duration: 0.8)) { take += 1 }
-            }
-            .id(take)
-            .transition(.opacity)
-        }
-    }
-}
-
 struct WelcomeStep: View {
     let model: OnboardingModel
     @Environment(\.neonTint) private var tint
@@ -38,13 +21,6 @@ struct WelcomeStep: View {
     @State private var wallGlow: Double = 0
     /// The room is dark until the sign switches on.
     @State private var isRoomLit = false
-    /// "Geç" is on offer (from when the widgets start drawing; see `skipButton`).
-    @State private var canSkip = false
-    /// Asked to skip the opening (see `WelcomeIntro`).
-    private let onSkip: (() -> Void)?
-    /// Shown in place of a skipped opening: everything already lit and in place, so the
-    /// dissolve is one move.
-    private let skipped: Bool
     /// The widgets are all drawn: the words follow from here, so finishing them sooner brings
     /// the title sooner (no empty wait).
     @State private var widgetsDone = false
@@ -54,14 +30,8 @@ struct WelcomeStep: View {
         isOpening ? opening - Opening.widgetsDone : back
     }
 
-    init(model: OnboardingModel, skipped: Bool = false, onSkip: (() -> Void)? = nil) {
+    init(model: OnboardingModel) {
         self.model = model
-        self.skipped = skipped
-        self.onSkip = onSkip
-        if skipped {
-            _wallGlow = State(initialValue: 1)
-            _isRoomLit = State(initialValue: true)
-        }
         _isOpening = State(initialValue: !model.openingPlayed)
         _camera = State(initialValue: model.openingPlayed ? 1 : 0)
         _dock = State(initialValue: model.openingPlayed ? 1 : 0)
@@ -149,11 +119,11 @@ struct WelcomeStep: View {
 
     /// The title arrives a touch slower and softer than everything else: the title card.
     private var titleEntrance: Entrance {
-        skipped ? Self.inPlace : Entrance(duration: 1.25, distance: 12, blur: 9, stagger: 0)
+        Entrance(duration: 1.25, distance: 12, blur: 9, stagger: 0)
     }
 
     private var wordsEntrance: Entrance {
-        skipped ? Self.inPlace : Entrance(duration: 1.0, distance: 10, blur: 4, stagger: 0.09)
+        Entrance(duration: 1.0, distance: 10, blur: 4, stagger: 0.09)
     }
     /// For the scaffold's own bottom entrance: none (this screen times its bottom row itself).
     private static let inPlace = Entrance(duration: 0.01, distance: 0, blur: 0, stagger: 0)
@@ -229,7 +199,7 @@ struct WelcomeStep: View {
             Group {
                 if wordsReady {
                     TextAction("Davet kodum ya da hesabım var") { isReturningPending = true }
-                        .rise(5, base: after(Opening.bottom, else: skipped ? 0 : 0.2), wordsEntrance)
+                        .rise(5, base: after(Opening.bottom, else: 0.2), wordsEntrance)
                 } else {
                     TextAction("Davet kodum ya da hesabım var") {}.hidden()
                 }
@@ -238,11 +208,10 @@ struct WelcomeStep: View {
             ZStack {
                 if wordsReady {
                     GoButton(action: model.goNext)
-                        .rise(6, base: after(Opening.bottom, else: skipped ? 0 : 0.2), wordsEntrance)
+                        .rise(6, base: after(Opening.bottom, else: 0.2), wordsEntrance)
                 } else {
                     GoButton {}.hidden()
                 }
-                skipButton
             }
         }
         .onAppear { model.openingPlayed = true }
@@ -256,35 +225,6 @@ struct WelcomeStep: View {
         .sheet(isPresented: $isSignInPending) { SignInSheet(model: model) }
     }
 
-    /// "Geç" (Kaan; the way films do "Skip Intro"): a quiet word in the very spot where the
-    /// forward button will be, offered from when the widgets start drawing until the words come.
-    /// Nothing else is tappable, so a stray touch changes nothing. Pressed, the screen dissolves
-    /// to its finished state (see `WelcomeIntro`); the finger is then right on the button.
-    private var skipButton: some View {
-        let shown = isOpening && canSkip && !widgetsDone
-        return Button {
-            Haptics.tick()
-            onSkip?()
-        } label: {
-            Text("Geç")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Palette.mute)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 14)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-        .opacity(shown ? 0.75 : 0)
-        .animation(.easeInOut(duration: 0.8), value: shown)
-        .allowsHitTesting(shown)
-        .task {
-            guard isOpening else { return }
-            try? await Task.sleep(for: .seconds(Opening.widgets))
-            guard !Task.isCancelled else { return }
-            canSkip = true
-        }
-    }
-
     // MARK: Words
 
     /// A caption under the sign: who it is for, in two weights of the same serif, and one plain
@@ -294,7 +234,7 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Sevgilin,")
                     .displayStyle(Self.isCompact ? 38 : 46)
-                    .later(wordsReady) { $0.rise(0, base: after(Opening.title, else: skipped ? 0 : 0.15), titleEntrance) }
+                    .later(wordsReady) { $0.rise(0, base: after(Opening.title, else: 0.15), titleEntrance) }
                 // fixed again (Kaan 2026-12-08: the turning word is gone, "ekranında" it is);
                 // the word itself carries the sign's light, faintly (see `litWord`)
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -304,7 +244,7 @@ struct WelcomeStep: View {
                     .font(Typography.serifRegular(Self.isCompact ? 38 : 46))
                     .tracking(-0.9)
                     .foregroundStyle(Palette.ink.opacity(0.9))
-                    .later(wordsReady) { $0.rise(0, base: after(Opening.titleEnd, else: skipped ? 0 : 0.2), titleEntrance) }
+                    .later(wordsReady) { $0.rise(0, base: after(Opening.titleEnd, else: 0.2), titleEntrance) }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -314,7 +254,7 @@ struct WelcomeStep: View {
                 .foregroundStyle(Palette.mute)
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
-                .later(wordsReady) { $0.rise(0, base: after(Opening.subtitle, else: skipped ? 0 : 0.25), wordsEntrance) }
+                .later(wordsReady) { $0.rise(0, base: after(Opening.subtitle, else: 0.25), wordsEntrance) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -367,7 +307,7 @@ struct WelcomeStep: View {
 
     private var sign: some View {
         DockingSign(figure: figure, isOpening: isOpening, reduceMotion: reduceMotion,
-                    lit: skipped, camera: camera, dock: dock)
+                    lit: false, camera: camera, dock: dock)
     }
 
     /// The sign, drawn fresh on every frame of the camera's pull-back and of its trip home

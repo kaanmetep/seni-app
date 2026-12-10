@@ -1,10 +1,10 @@
 import AppIntents
 import SeniPresence
 
-/// Pulls SeniPresence's intents (Focus Filter, Shortcuts, alarm stop) into the app's metadata.
-struct SeniAppIntents: AppIntentsPackage {
-    static var includedPackages: [any AppIntentsPackage.Type] { [SeniPresenceIntents.self] }
-}
+// No AppIntentsPackage here (Kaan 2026-12-10): the build already merges SeniPresence's intents into
+// the app's metadata, and the extra "includes" entry pointed iOS at a package metadata bundle that
+// doesn't exist, so it threw the app's whole definition away ("Failed to load a definition for
+// app.getseni.ios"): no Focus filter in Settings.
 
 /// Ready-made Shortcuts / Siri phrases. Must live in the app target.
 struct SeniShortcuts: AppShortcutsProvider {

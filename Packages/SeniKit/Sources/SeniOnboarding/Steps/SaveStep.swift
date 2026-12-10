@@ -23,10 +23,10 @@ struct SaveStep: View {
                         .foregroundStyle(Palette.mute)
                         .rise(0, base: 0.5)
                 }
-                Spacer(minLength: 10)
-                Bond(figure: draft.kind.figure, me: draft.myName.trimmed, other: draft.otherName.trimmed,
-                     since: draft.since)
-                Spacer(minLength: 10)
+                Spacer(minLength: 24)
+                promise
+                    .rise(1, base: 0.9)
+                Spacer(minLength: 24)
                 VStack(spacing: 0) {
                     Group {
                         if isSignedIn {
@@ -53,7 +53,7 @@ struct SaveStep: View {
                         }
                     }
                     .overlay { Sheen(delay: 4.4).allowsHitTesting(false) }
-                    .rise(2, base: 2.6)
+                    .rise(2, base: 1.4)
                     if let error = model.errorText {
                         Text(verbatim: error)
                             .font(Typography.small)
@@ -71,7 +71,7 @@ struct SaveStep: View {
                         LegalLinks()
                     }
                     .padding(.top, 14)
-                    .rise(3, base: 2.6)
+                    .rise(3, base: 1.4)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 6)
@@ -82,84 +82,20 @@ struct SaveStep: View {
         }
         .task { isSignedIn = await SeniCloud.shared.isSignedIn }
     }
-}
 
-/// The two of them, joined (v4, Kaan 2026-12-09: "no more phones and widgets, we showed them
-/// fifty times; hit another way"): the seni thread comes in from one edge, writes the heart and
-/// runs out the other. One name is written where it starts, the other where it ends. Under it,
-/// the days they have had, counting up big.
-private struct Bond: View {
-    let figure: ThreadFigure
-    let me: String
-    let other: String
-    let since: Date
-    @State private var meIn = false
-    @State private var otherIn = false
-    @State private var days = 0
-    @Environment(\.neonTint) private var tint
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let start = 0.7
-    private static let draw = 2.4
-    private var total: Int { DayCount.days(from: since) }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ThreadMark(figure, writesIn: !reduceMotion, delay: Self.start, duration: Self.draw, width: 3.4,
-                       span: .standard, tube: true, glints: false, hdr: true, vivid: true)
-                .aspectRatio(ThreadFigure.aspect, contentMode: .fit)
-                .padding(.horizontal, -24)
-            HStack(alignment: .firstTextBaseline) {
-                name(me).opacity(meIn ? 1 : 0).offset(y: meIn ? 0 : 6)
-                Spacer(minLength: 12)
-                name(other).opacity(otherIn ? 1 : 0).offset(y: otherIn ? 0 : 6)
-            }
-            .padding(.top, 2)
-            VStack(spacing: 2) {
-                Text(verbatim: "\(days)")
-                    .font(Typography.serif(64))
-                    .tracking(-1.5)
-                    .foregroundStyle(Palette.ink)
-                    .contentTransition(.numericText(value: Double(days)))
-                    .shadow(color: tint.glow.color.opacity(0.25), radius: 24)
-                Text("gündür birlikte")
-                    .font(Typography.body)
-                    .foregroundStyle(Palette.mute)
-            }
-            .opacity(days > 0 ? 1 : 0)
-            .padding(.top, 22)
-            .frame(maxWidth: .infinity)
-        }
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: otherIn)
-        .task { await play() }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(me) & \(other), \(total) gündür birlikte"))
-    }
-
-    private func name(_ text: String) -> some View {
-        Text(verbatim: text)
-            .font(Typography.serif(30))
-            .tracking(-0.5)
+    /// The one sentence (v5, Kaan 2026-12-09: plain, one strong line; the drawn thread "looked
+    /// like a joke"): what signing up gives, in their names.
+    private var promise: some View {
+        let other = draft.otherName.trimmed.isEmpty ? String(localized: "Onun") : TurkishSuffix.genitive(draft.otherName.trimmed)
+        return (Text(verbatim: other + " ") + Text("telefonunda\nda ") +
+                Text("sen").foregroundColor(model.tint.mark.color) + Text(" olacaksın."))
+            .font(Typography.serif(36))
+            .minimumScaleFactor(0.7)
+            .lineLimit(2)
+            .tracking(-0.6)
+            .lineSpacing(2)
             .foregroundStyle(Palette.ink)
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-    }
-
-    private func play() async {
-        if reduceMotion { meIn = true; otherIn = true; days = total; return }
-        func wait(_ s: Double) async -> Bool { try? await Task.sleep(for: .seconds(s)); return !Task.isCancelled }
-        // the first name as the pen sets off, the other as it runs out
-        guard await wait(Self.start + 0.15) else { return }
-        withAnimation(.easeOut(duration: 0.9)) { meIn = true }
-        guard await wait(Self.draw - 0.45) else { return }
-        withAnimation(.easeOut(duration: 0.9)) { otherIn = true }
-        guard await wait(0.5) else { return }
-        let steps = 22
-        for i in 1...steps {
-            let p = 1 - pow(1 - Double(i) / Double(steps), 3)
-            withAnimation(.snappy(duration: 0.12)) { days = Int((Double(total) * p).rounded()) }
-            guard await wait(0.04 + 0.025 * Double(i) / Double(steps)) else { return }
-        }
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

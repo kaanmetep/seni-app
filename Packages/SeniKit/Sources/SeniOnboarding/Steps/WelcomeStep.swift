@@ -13,10 +13,11 @@ import SwiftUI
 /// as heart / rings / loops) is archived in docs/friend-modes/ for when those modes return.
 /// The first screen, and a way past its opening (Kaan 2026-12-09): from about a second after
 /// the first widget starts being written, one tap anywhere goes straight to the finished
-/// screen. Plain, and plainly a skip (Kaan 2026-12-09: the soft dissolve into a screen that
-/// settled in by itself was too much): a cut, the way a film's "skip intro" is. The opening
-/// dips to dark at once, and the finished screen comes up from it whole, still: the heart
-/// already on, the widgets lit, the words in place. One tick.
+/// screen. Plain, and plainly a skip (Kaan 2026-12-09: a soft dissolve into a screen that
+/// settled in by itself was too much; a dip to dark was too quick). Fast-forward to the end:
+/// the finished screen, whole and still (heart lit, widgets lit, words in place), is laid over
+/// the opening in one slow, even crossfade. What is already there stays where it is; what had
+/// not come yet appears in place, all at once. One tick.
 struct WelcomeScreen: View {
     let model: OnboardingModel
     @State private var take = 0
@@ -26,15 +27,13 @@ struct WelcomeScreen: View {
         ZStack {
             WelcomeStep(model: model, onSkip: skip, finished: skipped)
                 .id(take)
-                .transition(.asymmetric(
-                    insertion: .opacity.animation(.easeOut(duration: 0.55).delay(0.28)),
-                    removal: .opacity.animation(.easeIn(duration: 0.28))))
+                .transition(.opacity.animation(.easeInOut(duration: 1.1)))
         }
     }
 
     private func skip() {
         Haptics.tick()
-        withAnimation(.easeInOut(duration: 0.28)) {
+        withAnimation(.easeInOut(duration: 1.1)) {
             skipped = true
             take += 1
         }

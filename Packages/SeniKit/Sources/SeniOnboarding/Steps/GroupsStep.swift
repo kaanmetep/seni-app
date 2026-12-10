@@ -25,7 +25,7 @@ struct GroupsStep: View {
     /// "Başlayalım" pressed: everything but the first name folds up into it, before it moves
     /// (Kaan 2026-12-09: the words sinking out of focus while the name slid up over them).
     @State private var folded = false
-    /// The intro can be skipped with a tap anywhere: from when "Şu an."'s second line is in
+    /// The intro can be skipped with a tap anywhere: from when "Şu an." is written
     /// until the last name comes (Kaan 2026-12-09: no "Geç" button, just a tap).
     @State private var skipOffered = false
     /// Each skip dissolves the intro to its finished state (see `skip`).
@@ -169,8 +169,8 @@ struct GroupsStep: View {
 
     private func offerSkip() async {
         guard !instant, !model.groupsPlayed, !reduceMotion else { return }
-        // the second line under "Şu an." has come up (see `nameBlock`)
-        let open = Self.linesStart(.now) + 0.85 + 0.4
+        // as soon as "Şu an." has been written (Kaan 2026-12-09)
+        let open = Self.nameDelay(.now) + 0.055 * Double(TrackerGroup.now.name.count) + 0.2
         try? await Task.sleep(for: .seconds(open))
         guard !Task.isCancelled, !introDone else { return }
         skipOffered = true

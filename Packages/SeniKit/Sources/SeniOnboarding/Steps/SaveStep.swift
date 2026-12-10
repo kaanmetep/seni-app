@@ -3,11 +3,10 @@ import SeniCore
 import SeniDesign
 import SwiftUI
 
-/// Sign-up comes only after the user has invested and seen what they made. Kaan 2026-12-09: the
-/// old screen (heart, big title, a boxed summary with chips) read like a form. Now it reads like
-/// the first page of something the two of them share: their names, set like a title page, a
-/// thread drawn between them with the days under it, what they picked as a quiet row of
-/// drawings, and only then the one button.
+/// Sign-up comes only after the user has invested and seen what they made.
+/// v3 (Kaan 2026-12-09: "make it hit"): the point of signing up, shown. Two phones side by side:
+/// theirs, already full of the other person, and the other's, asleep. A thread of light runs
+/// from one to the other, and the second phone wakes with them on it. The title is every step's.
 struct SaveStep: View {
     let model: OnboardingModel
     @State private var isSignedIn = false
@@ -16,74 +15,67 @@ struct SaveStep: View {
 
     var body: some View {
         StepScaffold(model: model, showsWordmark: true) {
-            VStack(spacing: 0) {
-                Spacer(minLength: 12)
-                Text("Son bir adım")
-                    .font(.system(size: 11, weight: .medium))
-                    .textCase(.uppercase)
-                    .tracking(2.6)
-                    .foregroundStyle(Palette.mute)
-                    .rise(0)
-                NamesPage(me: draft.myName.trimmed, other: draft.otherName.trimmed, since: draft.since)
-                    .padding(.top, 26)
-                Spacer(minLength: 20)
-                if !draft.selectedTrackers.isEmpty {
-                    PickedRow(trackers: Array(draft.selectedTrackers.prefix(5)))
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    GroupWord(text: String(localized: "Son bir adım."), size: 44, lit: false, delay: 0)
+                    Text(verbatim: model.copy.saveSubtitle)
+                        .font(Typography.body)
+                        .foregroundStyle(Palette.mute)
+                        .rise(0, base: 0.5)
                 }
-                Spacer(minLength: 20)
-                Text(verbatim: model.copy.saveSubtitle)
-                    .font(Typography.body)
-                    .foregroundStyle(Palette.mute)
-                    .multilineTextAlignment(.center)
-                    .rise(0, base: 3.2)
-                Group {
-                    if isSignedIn {
-                        PillButton(.filled, action: { Task { await model.createCorner() } }) {
-                            Text("Devam et")
-                        }
-                    } else {
-                        AppleSignInButton { result in
-                            switch result {
-                            case .success:
-                                isSignedIn = true
-                                Task { await model.createCorner() }
-                            case .failure(let error):
-                                model.errorText = error.message
+                Spacer(minLength: 10)
+                Bond(figure: draft.kind.figure, me: draft.myName.trimmed, other: draft.otherName.trimmed,
+                     since: draft.since)
+                Spacer(minLength: 10)
+                VStack(spacing: 0) {
+                    Group {
+                        if isSignedIn {
+                            PillButton(.filled, action: { Task { await model.createCorner() } }) {
+                                Text("Devam et")
+                            }
+                        } else {
+                            AppleSignInButton { result in
+                                switch result {
+                                case .success:
+                                    isSignedIn = true
+                                    Task { await model.createCorner() }
+                                case .failure(let error):
+                                    model.errorText = error.message
+                                }
                             }
                         }
                     }
-                }
-                .disabled(model.isWorking)
-                .overlay {
-                    if model.isWorking {
-                        Capsule().fill(Palette.background.opacity(0.55))
-                        ProgressView().tint(Palette.ink)
+                    .disabled(model.isWorking)
+                    .overlay {
+                        if model.isWorking {
+                            Capsule().fill(Palette.background.opacity(0.55))
+                            ProgressView().tint(Palette.ink)
+                        }
                     }
+                    .overlay { Sheen(delay: 4.4).allowsHitTesting(false) }
+                    .rise(2, base: 2.6)
+                    if let error = model.errorText {
+                        Text(verbatim: error)
+                            .font(Typography.small)
+                            .foregroundStyle(Palette.ink.opacity(0.85))
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 12)
+                            .transition(.opacity)
+                    }
+                    VStack(spacing: 8) {
+                        Text("Devam ederek koşulları kabul edersin.\nTam konumun kimseyle paylaşılmaz.")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Palette.mute.opacity(0.75))
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(2)
+                        LegalLinks()
+                    }
+                    .padding(.top, 14)
+                    .rise(3, base: 2.6)
                 }
-                .overlay { Sheen(delay: 4.2).allowsHitTesting(false) }
-                .padding(.top, 16)
-                .rise(1, base: 3.2)
-                if let error = model.errorText {
-                    Text(verbatim: error)
-                        .font(Typography.small)
-                        .foregroundStyle(Palette.ink.opacity(0.85))
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 12)
-                        .transition(.opacity)
-                }
-                VStack(spacing: 8) {
-                    Text("Devam ederek koşulları kabul edersin.\nTam konumun kimseyle paylaşılmaz.")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.mute.opacity(0.75))
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(2)
-                    LegalLinks()
-                }
-                .padding(.top, 16)
-                .rise(2, base: 3.2)
-                Spacer().frame(height: 10)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 6)
             }
-            .frame(maxWidth: .infinity)
             .animation(Motion.ease(0.4), value: model.errorText)
         } action: {
             EmptyView()
@@ -92,200 +84,81 @@ struct SaveStep: View {
     }
 }
 
-/// The two names set like a title page, and the moment played slowly (Kaan 2026-12-09: "biraz
-/// elegant, güzel efektler"). Everything is one gesture, as if being written:
-///   0.3  "Kaan" comes in like ink, left to right, out of a soft blur
-///   1.0  the ampersand lights like neon: a flicker, a haptic, then a slow breath
-///   1.3  "Ece" inks in the same way
-///   2.0  the thread draws out from the middle; a spark runs along it now and then
-///   2.4  the days count up to today's number
-/// A faint light breathes behind the names, the only glow on the screen.
-private struct NamesPage: View {
+/// The two of them, joined (v4, Kaan 2026-12-09: "no more phones and widgets, we showed them
+/// fifty times; hit another way"): the seni thread comes in from one edge, writes the heart and
+/// runs out the other. One name is written where it starts, the other where it ends. Under it,
+/// the days they have had, counting up big.
+private struct Bond: View {
+    let figure: ThreadFigure
     let me: String
     let other: String
     let since: Date
-    @State private var meIn: CGFloat = 0
-    @State private var otherIn: CGFloat = 0
-    @State private var amp: Double = 0
-    @State private var drawn = false
+    @State private var meIn = false
+    @State private var otherIn = false
     @State private var days = 0
     @Environment(\.neonTint) private var tint
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private static let start = 0.7
+    private static let draw = 2.4
     private var total: Int { DayCount.days(from: since) }
 
     var body: some View {
         VStack(spacing: 0) {
-            name(me).modifier(Ink(progress: meIn))
-            if !other.isEmpty {
-                Text(verbatim: "&")
-                    .font(Typography.serif(38))
-                    .foregroundStyle(tint.mark.color)
-                    .opacity(amp)
-                    .shadow(color: tint.glow.color.opacity(0.7 * amp), radius: 14)
-                    .modifier(Breath(on: amp >= 1))
-                    .padding(.vertical, -4)
-                name(other).modifier(Ink(progress: otherIn))
+            ThreadMark(figure, writesIn: !reduceMotion, delay: Self.start, duration: Self.draw, width: 3.4,
+                       span: .standard, tube: true, glints: false, hdr: true, vivid: true)
+                .aspectRatio(ThreadFigure.aspect, contentMode: .fit)
+                .padding(.horizontal, -24)
+            HStack(alignment: .firstTextBaseline) {
+                name(me).opacity(meIn ? 1 : 0).offset(y: meIn ? 0 : 6)
+                Spacer(minLength: 12)
+                name(other).opacity(otherIn ? 1 : 0).offset(y: otherIn ? 0 : 6)
             }
-            Thread(drawn: drawn)
-                .padding(.top, 22)
-            Text(verbatim: String(localized: "\(days) gündür birlikte"))
-                .font(.system(size: 14).monospacedDigit())
-                .foregroundStyle(Palette.mute)
-                .contentTransition(.numericText(value: Double(days)))
-                .opacity(drawn ? 1 : 0)
-                .padding(.top, 14)
-        }
-        .background {
-            // the one light: soft, behind the names, breathing very slowly
-            TimelineView(.animation(minimumInterval: 1 / 30)) { ctx in
-                let t = ctx.date.timeIntervalSinceReferenceDate
-                Ellipse()
-                    .fill(RadialGradient(stops: [.init(color: tint.bloom.color.opacity(0.10 + 0.03 * sin(t * 0.9)), location: 0),
-                                                 .init(color: tint.bloom.color.opacity(0.04), location: 0.45),
-                                                 .init(color: .clear, location: 1)],
-                                         center: .center, startRadius: 0, endRadius: 240))
-                    .frame(width: 520, height: 420)
-                    .opacity(amp)
+            .padding(.top, 2)
+            VStack(spacing: 2) {
+                Text(verbatim: "\(days)")
+                    .font(Typography.serif(64))
+                    .tracking(-1.5)
+                    .foregroundStyle(Palette.ink)
+                    .contentTransition(.numericText(value: Double(days)))
+                    .shadow(color: tint.glow.color.opacity(0.25), radius: 24)
+                Text("gündür birlikte")
+                    .font(Typography.body)
+                    .foregroundStyle(Palette.mute)
             }
-            .allowsHitTesting(false)
+            .opacity(days > 0 ? 1 : 0)
+            .padding(.top, 22)
+            .frame(maxWidth: .infinity)
         }
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: amp >= 1)
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: otherIn)
         .task { await play() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(me) & \(other), \(total) gündür birlikte"))
     }
 
+    private func name(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(Typography.serif(30))
+            .tracking(-0.5)
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+    }
+
     private func play() async {
-        if reduceMotion {
-            meIn = 1; otherIn = 1; amp = 1; drawn = true; days = total
-            return
-        }
+        if reduceMotion { meIn = true; otherIn = true; days = total; return }
         func wait(_ s: Double) async -> Bool { try? await Task.sleep(for: .seconds(s)); return !Task.isCancelled }
-        guard await wait(0.3) else { return }
-        withAnimation(.easeOut(duration: 1.1)) { meIn = 1 }
-        guard await wait(0.7) else { return }
-        // neon: two quick flickers, then on
-        for (v, d) in [(0.55, 0.05), (0.1, 0.07), (0.8, 0.05), (0.3, 0.09)] {
-            withAnimation(.linear(duration: d)) { amp = v }
-            guard await wait(d + 0.03) else { return }
-        }
-        withAnimation(.easeOut(duration: 0.5)) { amp = 1 }
-        guard await wait(0.15) else { return }
-        withAnimation(.easeOut(duration: 1.1)) { otherIn = 1 }
-        guard await wait(0.8) else { return }
-        withAnimation(.spring(duration: 1.4, bounce: 0)) { drawn = true }
-        guard await wait(0.4) else { return }
-        // count up, quick then settling
-        let steps = 18
+        // the first name as the pen sets off, the other as it runs out
+        guard await wait(Self.start + 0.15) else { return }
+        withAnimation(.easeOut(duration: 0.9)) { meIn = true }
+        guard await wait(Self.draw - 0.45) else { return }
+        withAnimation(.easeOut(duration: 0.9)) { otherIn = true }
+        guard await wait(0.5) else { return }
+        let steps = 22
         for i in 1...steps {
             let p = 1 - pow(1 - Double(i) / Double(steps), 3)
             withAnimation(.snappy(duration: 0.12)) { days = Int((Double(total) * p).rounded()) }
-            guard await wait(0.045 + 0.02 * Double(i) / Double(steps)) else { return }
-        }
-    }
-
-    private func name(_ text: String) -> some View {
-        Text(verbatim: text)
-            .font(Typography.serif(62))
-            .tracking(-1.6)
-            .foregroundStyle(Palette.ink)
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-    }
-}
-
-/// Ink arriving left to right: a soft edge sweeps across, the letters come out of a small blur
-/// and settle up into place.
-private struct Ink: ViewModifier, Animatable {
-    var progress: CGFloat
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        let edge: CGFloat = 0.45
-        let x = progress * (1 + edge)
-        content
-            .blur(radius: 7 * (1 - progress))
-            .offset(y: 8 * (1 - progress))
-            .mask {
-                LinearGradient(stops: [.init(color: .black, location: x - edge),
-                                       .init(color: .clear, location: x)],
-                               startPoint: .leading, endPoint: .trailing)
-                    .padding(.horizontal, -12)
-            }
-    }
-}
-
-/// A slow breath once it's lit.
-private struct Breath: ViewModifier {
-    let on: Bool
-    func body(content: Content) -> some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !on)) { ctx in
-            let t = ctx.date.timeIntervalSinceReferenceDate
-            content.scaleEffect(on ? 1 + 0.025 * sin(t * 1.4) : 1)
-        }
-    }
-}
-
-/// The line between the names and the days: draws out from the middle, then every few seconds a
-/// small spark runs along it, left to right.
-private struct Thread: View {
-    let drawn: Bool
-    @Environment(\.neonTint) private var tint
-    private let width: CGFloat = 200
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: !drawn)) { ctx in
-            let period = 4.5, run = 1.6
-            let t = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
-            let p = min(t / run, 1)
-            let eased = p < 0.5 ? 2 * p * p : 1 - pow(-2 * p + 2, 2) / 2
-            ZStack {
-                Capsule()
-                    .fill(LinearGradient(colors: [tint.mark.color.opacity(0), tint.mark.color, tint.mark.color.opacity(0)],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .frame(width: drawn ? width : 0, height: 1.5)
-                    .shadow(color: tint.glow.color, radius: 6)
-                if drawn {
-                    Circle()
-                        .fill(RadialGradient(colors: [.white, tint.mark.color.opacity(0.6), .clear],
-                                             center: .center, startRadius: 0, endRadius: 9))
-                        .frame(width: 18, height: 18)
-                        .offset(x: (eased - 0.5) * width * 0.9)
-                        .opacity(p >= 1 ? 0 : sin(.pi * p) * 0.95)
-                }
-            }
-            .frame(width: width, height: 18)
-        }
-    }
-}
-
-/// What they picked: the drawings light one by one, left to right, after the names.
-private struct PickedRow: View {
-    let trackers: [Tracker]
-    @State private var lit = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 26) {
-            ForEach(Array(trackers.enumerated()), id: \.element.id) { i, t in
-                TrackerArt(for: t, isLit: i < lit)
-                    .frame(width: 44, height: 30)
-                    .opacity(i < lit ? 0.9 : 0.0)
-                    .offset(y: i < lit ? 0 : 6)
-                    .animation(.spring(duration: 0.7, bounce: 0), value: lit)
-            }
-        }
-        .task {
-            if reduceMotion { lit = trackers.count; return }
-            try? await Task.sleep(for: .seconds(3.0))
-            for i in 1...max(trackers.count, 1) {
-                lit = i
-                try? await Task.sleep(for: .seconds(0.14))
-            }
+            guard await wait(0.04 + 0.025 * Double(i) / Double(steps)) else { return }
         }
     }
 }

@@ -669,12 +669,12 @@ private struct WallCollage: View {
     /// v10 (Kaan: too long a wait): tighter, and only the status card plays its trick; the
     /// goals are written once.
     static let penTimes: [Double] = [0.8, 0.55, 0.8, 0.55]
-    static let revealDurations: [Double] = [2.6, 1.75, 3.3, 1.6]
+    static let revealDurations: [Double] = [2.6, 1.75, 3.55, 1.6]
     /// What each shows once drawn (its contents index): the status ends on "İşte".
     private static let revealEndsOn = [0, 0, 0, 0]
     /// Goals: the first day's beat after the edge closes, and the beat between days (Kaan: 0.07
     /// went by too fast).
-    static let goalDays = (base: 0.7, step: 0.1)
+    static let goalDays = (base: 0.95, step: 0.1)
     /// The pen lifts from one and goes to the next.
     static let revealRest = 0.15
     static var revealTotal: Double {
@@ -947,6 +947,8 @@ private struct WallCollage: View {
                     }
                     Spacer(minLength: 0)
                     VStack(spacing: 7 * k) {
+                        dayLetters(k: k, reveal: r)
+                            .padding(.bottom, -3 * k)
                         weekRow("Sen", g.me, k: k, row: 0, reveal: r)
                         weekRow("Ece", g.her, k: k, row: 1, reveal: r)
                     }
@@ -1041,6 +1043,24 @@ private struct WallCollage: View {
     /// One person's week, like the real goal tile: name, five days so far + the weekend ahead, count.
     /// Done days are lit pink, the way the real tile lights them (the one place the wall borrows
     /// the sign's color besides the edges, so the feature reads).
+    /// The days' first letters over the dots, like the real tile (Kaan); today (Friday) a little
+    /// stronger. Written in after "bu hafta", before the rows.
+    private func dayLetters(k: CGFloat, reveal r: Reveal) -> some View {
+        HStack(spacing: 7 * k) {
+            Color.clear.frame(width: 22 * k, height: 1)
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { d in
+                    Text(verbatim: ["P", "S", "Ç", "P", "C", "C", "P"][d])
+                        .font(.system(size: 7 * k, weight: d == 4 ? .bold : .medium))
+                        .foregroundStyle(Palette.ink.opacity(d == 4 ? 0.8 : 0.4))
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .modifier(Written(t: r.at(0.5, 0.4)))
+            Color.clear.frame(width: 12 * k, height: 1)
+        }
+    }
+
     private func weekRow(_ name: String, _ days: [Bool], k: CGFloat, row: Int, reveal r: Reveal) -> some View {
         let checked = days.filter { $0 }.count
         let drawing = !r.done

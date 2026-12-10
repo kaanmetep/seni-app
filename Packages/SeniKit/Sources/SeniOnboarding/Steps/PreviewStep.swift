@@ -228,22 +228,22 @@ struct PreviewStep: View {
         }
     }
 
-    /// The home screen, in real iPhone points (393 wide), few and to the point, and telling the
-    /// same moment as the lock screen (Kaan 2026-12-09: your own place turning beside their
-    /// sleep made no sense; you know where you are). One row: their person, as they are right
-    /// now (the same status as on the lock screen), and their first group of counters, turning
-    /// through what's in it. Without a live share, their first two groups.
+    /// The home screen, in real iPhone points (393 wide), few and to the point (Kaan
+    /// 2026-12-09: no grid of small boxes; the day counts belong on the lock screen). Their goal
+    /// in a wide widget across the top, the week of both of them at a glance; under it, on the
+    /// left, where they are.
     private var homeScreen: some View {
-        HStack(spacing: 22) {
-            if showsPair {
-                PersonWidget(otherTile)
-                    .frame(width: 158, height: 158)
+        VStack(alignment: .leading, spacing: 22) {
+            if let goal = homeGoal {
+                WeekWidget(title: goal.title, me: [true, false, true], them: [true, true, true],
+                           otherName: otherName)
+                    .frame(width: 338, height: 158)
                     .modifier(Arrive(shown: widgetsIn > 0))
             }
-            ForEach(Array(smallWidgets.enumerated()), id: \.offset) { i, list in
-                GroupArtWidget(items: list.map { ($0, sample(for: $0)) })
+            if let place = homePlace {
+                PersonWidget(place)
                     .frame(width: 158, height: 158)
-                    .modifier(Arrive(shown: widgetsIn > i + (showsPair ? 1 : 0)))
+                    .modifier(Arrive(shown: widgetsIn > (homeGoal == nil ? 0 : 1)))
             }
         }
         .frame(width: 338, alignment: .leading)
@@ -251,13 +251,20 @@ struct PreviewStep: View {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    /// The small widgets beside their person: one group (two without a live share).
-    private var smallWidgets: [[Tracker]] {
-        Array(homeGroups.map(\.1).prefix(showsPair ? 1 : 2))
+    /// Their first goal, if they picked one.
+    private var homeGoal: Tracker? { pickedTrackers.first { $0.style == .goal } }
+
+    /// Where they are (if they share their place; otherwise what they share of how they are).
+    private var homePlace: StatusTile? {
+        if live.contains(.place) {
+            return StatusTile(name: otherName, icon: .home, status: String(localized: "Evde"),
+                              meta: String(localized: "4 saattir") + (sharesBattery ? " · %43" : ""))
+        }
+        return showsPair ? otherTile : nil
     }
 
     /// Everything that arrives on the home screen, in order.
-    private var homeWidgets: [Int] { Array(0..<((showsPair ? 1 : 0) + smallWidgets.count)) }
+    private var homeWidgets: [Int] { Array(0..<((homeGoal == nil ? 0 : 1) + (homePlace == nil ? 0 : 1))) }
 
     /// iOS's lock screen, full (Kaan 2026-12-09: "more on the lock screen"): the padlock, the
     /// date with an inline widget, the big clock, a row of their widgets (their person and two
@@ -389,7 +396,7 @@ struct PreviewStep: View {
     private var otherStatus: (icon: StatusIcon, status: String, meta: String)? {
         let battery = sharesBattery ? " · %43" : ""
         if live.contains(.sleep) { return (.sleeping, String(localized: "Uyuyor"), String(localized: "alarmına 7 dk var")) }
-        if live.contains(.place) { return (.home, String(localized: "Evde"), String(localized: "2 saattir") + battery) }
+        if live.contains(.place) { return (.home, String(localized: "Evde"), String(localized: "4 saattir") + battery) }
         if live.contains(.moving) { return (.onTheWay, String(localized: "Yolda"), String(localized: "eve 8 dk") + battery) }
         return nil
     }
@@ -597,6 +604,87 @@ private struct GroupArtWidget: View {
 }
 
 /// Flashlight / camera at the bottom of the lock screen.
+/// The wide goal widget: the goal, "bu hafta", the days of the week, and a row each for the
+/// two of them, the days done lit in the app's pink, with the count at the end. Today is
+/// Wednesday (the lock screen's date).
+private struct WeekWidget: View {
+    let title: String
+    let me: [Bool]
+    let them: [Bool]
+    let otherName: String
+    @Environment(\.neonTint) private var tint
+
+    private static let days = ["P", "S", "Ç", "P", "C", "C", "P"]
+    private var today: Int { me.count - 1 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: title)
+                    .font(Typography.serif(21))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text("bu hafta")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.mute)
+            }
+            Spacer(minLength: 0)
+            VStack(spacing: 9) {
+                row(label: nil, marks: nil)
+                row(label: String(localized: "Sen"), marks: me)
+                row(label: otherName, marks: them)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 16)
+        .background(WidgetSurface(cornerRadius: 26))
+    }
+
+    /// The day letters (no marks) or one person's week.
+    private func row(label: String?, marks: [Bool]?) -> some View {
+        HStack(spacing: 0) {
+            Text(verbatim: label ?? "")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Palette.ink.opacity(0.8))
+                .frame(width: 44, alignment: .leading)
+            ForEach(0..<7, id: \.self) { i in
+                Group {
+                    if let marks {
+                        dot(i < marks.count ? marks[i] : nil)
+                    } else {
+                        Text(verbatim: Self.days[i])
+                            .font(.system(size: 10, weight: i == today ? .bold : .regular))
+                            .foregroundStyle(Palette.ink.opacity(i == today ? 0.95 : 0.45))
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            Text(verbatim: marks.map { "\($0.filter { $0 }.count)" } ?? "")
+                .font(Typography.serif(20))
+                .foregroundStyle(Palette.ink)
+                .frame(width: 26, alignment: .trailing)
+        }
+    }
+
+    /// Done (lit pink), missed (an empty ring), or still to come (a faint point).
+    @ViewBuilder
+    private func dot(_ done: Bool?) -> some View {
+        switch done {
+        case true?:
+            Circle().fill(tint.glow.color)
+                .frame(width: 11, height: 11)
+                .shadow(color: tint.glow.color.opacity(0.6), radius: 4)
+        case false?:
+            Circle().strokeBorder(Palette.ink.opacity(0.35), lineWidth: 1.2)
+                .frame(width: 11, height: 11)
+        case nil:
+            Circle().fill(Palette.ink.opacity(0.18))
+                .frame(width: 4, height: 4)
+        }
+    }
+}
+
 /// A widget coming onto the home screen: surfacing from soft focus, a touch small and low.
 private struct Arrive: ViewModifier {
     let shown: Bool

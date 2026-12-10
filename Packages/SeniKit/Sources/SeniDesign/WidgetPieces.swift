@@ -128,9 +128,10 @@ public struct NumberWidget: View {
     }
 }
 
-struct WidgetSurface: View {
+public struct WidgetSurface: View {
     let cornerRadius: CGFloat
-    var body: some View {
+    public init(cornerRadius: CGFloat) { self.cornerRadius = cornerRadius }
+    public var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(Palette.surface.opacity(0.92))
             .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(Palette.ink.opacity(0.08)))

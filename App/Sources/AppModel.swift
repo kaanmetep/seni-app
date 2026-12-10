@@ -2,6 +2,7 @@ import Observation
 import SeniCloud
 import SeniCore
 import SeniHome
+import SeniOnboarding
 import SeniPresence
 import SeniStore
 import SwiftUI
@@ -71,6 +72,10 @@ final class AppModel {
             await cloud.signOut()
             Self.forgetLocalState(account: true)
             _ = try? await cloud.signInWithPassword(email: args[i + 1], password: args[i + 2])
+        }
+        // a dev start screen opens onboarding even when signed in (Kaan: work on that screen)
+        if OnboardingModel.devOpensOnboarding, !args.contains("-seniHome") {
+            return route(to: .onboarding)
         }
         #endif
         await reload()

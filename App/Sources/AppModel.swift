@@ -30,6 +30,11 @@ final class AppModel {
     private let cloud = SeniCloud.shared
     private var booted = false
 
+    #if DEBUG
+    /// While true (a dev start screen), reloads leave onboarding on screen.
+    private var devHoldsOnboarding = false
+    #endif
+
     func boot() async {
         guard !booted else { return }
         booted = true
@@ -75,6 +80,7 @@ final class AppModel {
         }
         // a dev start screen opens onboarding even when signed in (Kaan: work on that screen)
         if OnboardingModel.devOpensOnboarding, !args.contains("-seniHome") {
+            devHoldsOnboarding = true
             return route(to: .onboarding)
         }
         #endif
@@ -87,6 +93,8 @@ final class AppModel {
     func reload(beforeHome: (() -> Void)? = nil) async {
         #if DEBUG
         if corner.isFixture { return }
+        // the dev start screen stays put (coming back to the app reloads) until onboarding ends
+        if devHoldsOnboarding { return }
         #endif
         guard await cloud.isSignedIn else { return route(to: .onboarding) }
         await corner.refresh()
@@ -131,6 +139,9 @@ final class AppModel {
     /// The setup guide (notifications + what was picked under "Şu an.", one page each) takes the
     /// screen at once, in place of home (Kaan: it used to arrive 2-3 s late, after a glimpse of home).
     func onboardingFinished() async {
+        #if DEBUG
+        devHoldsOnboarding = false
+        #endif
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         await reload { [corner] in
             let pending = LiveShare.takePending()

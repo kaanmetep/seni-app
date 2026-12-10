@@ -13,7 +13,7 @@ import SwiftUI
 public final class WakeAlarmService {
     public static let shared = WakeAlarmService()
 
-    struct Meta: AlarmMetadata {}
+    typealias Meta = SeniAlarmMeta
 
     private let manager = AlarmManager.shared
     private var updatesTask: Task<Void, Never>?

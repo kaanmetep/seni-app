@@ -18,6 +18,7 @@ struct SeniWidgets: WidgetBundle {
         NumbersGroupWidget()
         GoalsGroupWidget()
         LeaguesGroupWidget()
+        if #available(iOS 26.0, *) { WakeAlarmActivity() }
     }
 }
 

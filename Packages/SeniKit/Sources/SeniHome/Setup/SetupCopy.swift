@@ -43,6 +43,8 @@ struct SetupCopy {
         case .home: return String(localized: "Şu an evde misin?")
         case .always: return String(localized: "Bir adım daha.")
         case .motion: return String(localized: "Yola çıkınca “Yolda”.")
+        case .distance: return String(localized: "Aranızda kaç km.")
+        case .steps: return String(localized: "Bugün kaç adım.")
         case .sleep: return String(localized: "Uyuyunca “Uyuyor”.")
         case .alarm: return String(localized: "Alarmın seni'de çalsın.")
         case .widget:
@@ -61,6 +63,10 @@ struct SetupCopy {
             return String(localized: "Eve gelip gidişin kendiliğinden “Evde” ya da “Dışarıda” olur. \(they) sadece bunu görür, konumunu asla.")
         case .always:
             return String(localized: "Uygulama kapalıyken de eve vardığını anlayabilmemiz için. Pil harcamaz: iOS seni'yi sadece eve girip çıkarken bir anlığına uyandırır.")
+        case .distance:
+            return String(localized: "İkinizin arasındaki mesafe ana ekranda görünür. Konumun kabaca, yüz metreye yuvarlanıp gider; \(they) sadece km'yi görür.")
+        case .steps:
+            return String(localized: "Bugünkü adımlarınız yan yana görünür. Sadece sayı gider, başka hiçbir hareket verin.")
         case .motion:
             return String(localized: "Arabada, yürürken ya da bisiklette. Hareket verin telefonundan çıkmaz; sadece “Yolda” gider.")
         case .sleep:
@@ -81,6 +87,8 @@ struct SetupCopy {
         case .home: String(localized: "iOS soracak: “Uygulamayı Kullanırken”. Tam Konum açık kalsın.")
         case .always: String(localized: "Çıkan pencerede “Her Zaman” yazan seçeneğe dokun.")
         case .motion: String(localized: "iOS soracak; onaylaman yeterli.")
+        case .distance: String(localized: "İzin daha önce verilmediyse iOS soracak: “Uygulamayı Kullanırken”.")
+        case .steps: String(localized: "İzin daha önce verilmediyse iOS soracak; onaylaman yeterli.")
         case .sleep, .widget, .lockWidget: nil
         case .alarm: String(localized: "iOS soracak: “İzin Ver”.")
         }
@@ -92,6 +100,8 @@ struct SetupCopy {
         case .home: String(localized: "Evet, ev burası")
         case .always: String(localized: "Devam")
         case .motion: String(localized: "İzin ver")
+        case .distance: String(localized: "Mesafeyi paylaş")
+        case .steps: String(localized: "Adımlarımı paylaş")
         case .sleep: String(localized: "Bağladım, deneyelim")
         case .alarm: String(localized: "Alarmlara izin ver")
         case .widget: String(localized: "Ana ekrana gidiyorum")
@@ -151,6 +161,8 @@ struct SetupCopy {
         case .home: String(localized: "Evin kaydedildi.")
         case .always: String(localized: "Uygulama kapalıyken de çalışacak.")
         case .motion: String(localized: "“Yolda” hazır.")
+        case .distance: String(localized: "Mesafe paylaşılıyor.")
+        case .steps: String(localized: "Adımların paylaşılıyor.")
         case .sleep: String(localized: "Filtre çalışıyor. Uyku'yu kapatabilirsin.")
         case .alarm: String(localized: "Alarmlar hazır.")
         case .widget: String(localized: "Widget'ın yerinde.")
@@ -248,6 +260,9 @@ struct SetupCopy {
         case .battery: return String(localized: "Şarj")
         }
     }
+
+    let distanceItem = String(localized: "Mesafe")
+    let stepsItem = String(localized: "Adımlar")
 
     let stuck = String(localized: "Takıldın mı? Bize yaz; telefonunun durumunu biz ekleriz.")
     let contact = String(localized: "Bir sorun mu var? Bize yaz")

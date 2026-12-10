@@ -93,6 +93,8 @@ targets:
         NSLocationWhenInUseUsageDescription: 'Evine gelip gittiğini anlamak ve (açarsan) aranızdaki mesafeyi göstermek için. Sevdiklerin sadece "Evde / Dışarıda" ve km görür; tam konumunu asla görmez.'
         NSLocationAlwaysAndWhenInUseUsageDescription: 'seni kapalıyken de eve gelip gittiğini fark edebilmek için. Ev noktan telefonundan çıkmaz; paylaşılan tek şey "Evde" ya da "Dışarıda".'
         NSMotionUsageDescription: 'Yolda olduğunu (arabada, bisiklette, yürürken) anlamak için. Hareket verin telefonundan çıkmaz; sevdiklerin sadece "Yolda" görür.'
+        # AlarmKit draws a ringing alarm as a Live Activity (Widgets/Sources/WakeAlarmActivity.swift)
+        NSSupportsLiveActivities: true
         NSAlarmKitUsageDescription: 'seni''de kurduğun uyandırma alarmlarını çalabilmek ve sevdiklerine "alarmına 7 dk var" gösterebilmek için.'
 
 

@@ -47,7 +47,12 @@ struct SetupGuide: View {
         self.snapshot = snapshot
         self.pushRegistered = pushRegistered
         self.onClose = onClose
-        _model = State(initialValue: SetupModel(shares: request.shares, mode: request.mode))
+        // the distance / steps steps only when the corner shows them (or the whole list was asked for)
+        var numbers = Set<SetupStep>()
+        let styles = Set(snapshot?.trackers.map(\.style) ?? [])
+        if styles.contains(.distance) || request.shares == Set(LiveShare.allCases) { numbers.insert(.distance) }
+        if styles.contains(.steps) || request.shares == Set(LiveShare.allCases) { numbers.insert(.steps) }
+        _model = State(initialValue: SetupModel(shares: request.shares, mode: request.mode, numbers: numbers))
         _showsIntro = State(initialValue: request.mode == .firstRun && request.startAt == nil)
     }
 
@@ -502,6 +507,8 @@ private struct SetupSummary: View {
             case .battery: list.append(.init(id: share.rawValue, share: share, steps: []))
             }
         }
+        if model.steps.contains(.distance) { list.append(.init(id: "distance", share: nil, steps: [.distance])) }
+        if model.steps.contains(.steps) { list.append(.init(id: "steps", share: nil, steps: [.steps])) }
         list.append(.init(id: "widget", share: nil, steps: [.widget]))
         list.append(.init(id: "lock", share: nil, steps: [.lockWidget]))
         return list
@@ -598,15 +605,15 @@ private struct SetupSummary: View {
         let firstOpen = item.steps.first { SetupDiagnosis.isRelevant($0, model.facts) && !SetupDiagnosis.isDone($0, model.facts) }
         return HStack(alignment: .center, spacing: 14) {
             Group {
-                if item.id == "widget" || item.id == "lock" {
-                    Image(systemName: item.id == "lock" ? "lock" : "square.grid.2x2").font(.system(size: 17, weight: .light)).foregroundStyle(Palette.ink)
+                if ["widget", "lock", "distance", "steps"].contains(item.id) {
+                    Image(systemName: ["lock": "lock", "distance": "point.topleft.down.to.point.bottomright.curvepath", "steps": "shoeprints.fill"][item.id] ?? "square.grid.2x2").font(.system(size: 17, weight: .light)).foregroundStyle(Palette.ink)
                 } else {
                     icon(item.share)
                 }
             }
             .frame(width: 30, height: 26)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item.id == "widget" ? copy.widgetItem : (item.id == "lock" ? copy.lockItem : copy.itemTitle(item.share)))
+                Text(verbatim: ["widget": copy.widgetItem, "lock": copy.lockItem, "distance": copy.distanceItem, "steps": copy.stepsItem][item.id] ?? copy.itemTitle(item.share))
                     .font(.system(size: 16))
                     .foregroundStyle(Palette.ink)
                 if let issue {
@@ -731,6 +738,8 @@ private struct StepArt: View {
         case .home: icon(.home)
         case .always: AlwaysPromptMock()
         case .motion: icon(.onTheWay)
+        case .distance: bigNumber("3,2 km", String(localized: "aranızda"))
+        case .steps: bigNumber("6.240", String(localized: "bugün"))
         case .sleep: icon(.sleeping)
         case .widget, .lockWidget: EmptyView()
         case .alarm:
@@ -747,6 +756,18 @@ private struct StepArt: View {
 
     private var noteText: String {
         String(localized: "eve vardı")
+    }
+
+    private func bigNumber(_ value: String, _ caption: String) -> some View {
+        VStack(spacing: 6) {
+            Text(verbatim: value)
+                .font(Typography.display(64))
+                .foregroundStyle(Palette.ink)
+            Text(verbatim: caption)
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.mute)
+        }
+        .opacity(lit ? 1 : 0.85)
     }
 
     private func icon(_ s: StatusIcon) -> some View {

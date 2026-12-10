@@ -13,8 +13,13 @@ public enum SetupStep: String, CaseIterable, Codable, Sendable, Identifiable {
     case home
     /// The "Always" upgrade, so arriving home counts with the app closed.
     case always
+    /// "Aranızda kaç km": a coarse position now and then (While Using is enough). Only when the
+    /// corner has the distance tracker.
+    case distance
     /// Motion & Fitness for "Yolda" (needs `.moving`).
     case motion
+    /// Today's steps side by side (Motion & Fitness). Only when the corner has the steps tracker.
+    case steps
     /// Sleep Focus filter for "Uyuyor" (needs `.sleep`).
     case sleep
     /// AlarmKit wake-up alarm (needs `.sleep`, iOS 26+).
@@ -47,6 +52,9 @@ public struct SetupFacts: Equatable, Codable, Sendable {
     public var motion: Permission = .notAsked
     /// Last time the Focus filter actually reached seni (proves it is set up).
     public var focusFilterSeenAt: Date?
+    /// The distance / steps sharing switches (Settings › Mesafe, Adımlar) are on.
+    public var sharesDistance = false
+    public var sharesSteps = false
     public var alarm: Permission = .unavailable
     /// A seni widget is on the home screen / on the lock screen.
     public var homeWidget = false
@@ -107,10 +115,14 @@ public struct SetupIssue: Identifiable, Equatable, Sendable {
 
 public enum SetupDiagnosis {
     /// The pages for what was picked under "Şu an." (notifications always come first).
-    public static func steps(for shares: Set<LiveShare>, alarmsSupported: Bool) -> [SetupStep] {
+    /// `numbers`: the opt-in readings the corner shows (`.distance`, `.steps`), asked right after
+    /// the permission they lean on, so they become one tap (Kaan 2026-12-10: "why weren't these asked").
+    public static func steps(for shares: Set<LiveShare>, alarmsSupported: Bool, numbers: Set<SetupStep> = []) -> [SetupStep] {
         var steps: [SetupStep] = [.notifications]
         if shares.contains(.place) { steps += [.home, .always] }
+        if numbers.contains(.distance) { steps.append(.distance) }
         if shares.contains(.moving) { steps.append(.motion) }
+        if numbers.contains(.steps) { steps.append(.steps) }
         if shares.contains(.sleep) {
             steps.append(.sleep)
             if alarmsSupported { steps.append(.alarm) }
@@ -189,6 +201,8 @@ public enum SetupDiagnosis {
         case .home: f.homeSet && f.location != .denied && f.locationServicesOn && f.preciseLocation
         case .always: f.location == .always
         case .motion: f.motion == .granted
+        case .distance: f.sharesDistance && (f.location == .whenInUse || f.location == .always)
+        case .steps: f.sharesSteps && f.motion == .granted
         case .sleep: f.focusFilterSeenAt != nil
         case .alarm: f.alarm == .granted || f.alarm == .unavailable
         case .widget: f.homeWidget
@@ -201,7 +215,7 @@ public enum SetupDiagnosis {
     public static func isRelevant(_ step: SetupStep, _ f: SetupFacts) -> Bool {
         switch step {
         case .always: f.location == .whenInUse
-        case .motion: f.motion != .unavailable
+        case .motion, .steps: f.motion != .unavailable
         case .alarm: f.alarm != .unavailable
         default: true
         }

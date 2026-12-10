@@ -68,12 +68,12 @@ public final class SetupModel {
     @ObservationIgnored var pushRegistered: () -> Bool? = { nil }
     @ObservationIgnored var retryPush: () -> Void = {}
 
-    public init(shares: Set<LiveShare>, mode: Mode = .firstRun) {
+    public init(shares: Set<LiveShare>, mode: Mode = .firstRun, numbers: Set<SetupStep> = []) {
         self.mode = mode
         self.shares = shares
         var alarms = false
         if #available(iOS 26.0, *) { alarms = true }
-        self.steps = SetupDiagnosis.steps(for: shares, alarmsSupported: alarms)
+        self.steps = SetupDiagnosis.steps(for: shares, alarmsSupported: alarms, numbers: numbers)
         path.pathUpdateHandler = { [weak self] p in
             let online = p.status == .satisfied
             Task { @MainActor in self?.facts.online = online }
@@ -128,6 +128,8 @@ public final class SetupModel {
         case .notAsked: f.motion = .notAsked
         }
         f.focusFilterSeenAt = presence.signals.focus?.at
+        f.sharesDistance = UserDefaults.standard.bool(forKey: SharedSettings.shareDistanceKey)
+        f.sharesSteps = UserDefaults.standard.bool(forKey: SharedSettings.shareStepsKey)
         if #available(iOS 26.0, *) { f.alarm = WakeAlarmService.shared.permission } else { f.alarm = .unavailable }
         let widgets = await Self.installedWidgets()
         f.homeWidget = widgets.contains { !$0.isAccessory }
@@ -225,6 +227,8 @@ public final class SetupModel {
         case .home: await saveHome()
         case .always: askAlways()
         case .motion: await askMotion()
+        case .distance: await shareDistance()
+        case .steps: await shareSteps()
         case .sleep: startFocusTest()
         case .alarm: await askAlarm()
         case .widget, .lockWidget: startWidgetWait()
@@ -296,6 +300,34 @@ public final class SetupModel {
             if facts.location == .always { return advanceDone() }
             log.add("her zaman penceresi çıkmadı")
             fail(.onlyWhileUsing)
+        }
+    }
+
+    /// Turns distance sharing on (the app uploads a coarse fix on its next refresh) and asks for
+    /// While Using if it was never asked.
+    private func shareDistance() async {
+        if facts.location == .denied || !facts.locationServicesOn { return openSettings() }
+        UserDefaults.standard.set(true, forKey: SharedSettings.shareDistanceKey)
+        phase = .asking
+        _ = await presence.coarseLocation(askIfNeeded: true)
+        await refresh()
+        log.add("mesafe → \(facts.location.rawValue)")
+        if facts.location == .whenInUse || facts.location == .always { advanceDone() } else { fail(.locationDenied) }
+    }
+
+    /// Turns step sharing on; Motion & Fitness is the same permission "Yolda" uses.
+    private func shareSteps() async {
+        if facts.motion == .denied { return openSettings() }
+        if facts.motion == .restricted { return fail(.fitnessTrackingOff) }
+        UserDefaults.standard.set(true, forKey: SharedSettings.shareStepsKey)
+        phase = .asking
+        let access = facts.motion == .granted ? .allowed : await presence.requestMotion()
+        await refresh()
+        log.add("adım → \(access)")
+        switch access {
+        case .allowed: advanceDone()
+        case .restricted: fail(.fitnessTrackingOff)
+        default: fail(.motionDenied)
         }
     }
 

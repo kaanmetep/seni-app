@@ -537,7 +537,7 @@ private extension TrackerGroup {
 /// along with the writing (no second pass over the word afterwards: Kaan, the eye had already
 /// gone down to the lines and was pulled back up). Lit = a soft bloom of
 /// the tint behind it (the open group). `delay: nil` = already there, no entrance.
-private struct GroupWord: View {
+struct GroupWord: View {
     let text: String
     let size: CGFloat
     let lit: Bool
@@ -625,7 +625,7 @@ private struct GroupWord: View {
 /// forward writing the new name, each letter lighting up pink behind it and cooling to ink;
 /// it comes to rest as the new name's full stop. One point of light, one motion, nothing else
 /// moves: the same pen that drew the heart on the first screen.
-private struct NameRelay: View, Animatable {
+struct NameRelay: View, Animatable {
     let from: String
     let to: String
     var p: Double
@@ -737,7 +737,7 @@ private struct Fold: ViewModifier {
 }
 
 /// Serif at an animatable size, so a name can grow and shrink smoothly while it moves.
-private struct SerifSize: ViewModifier, Animatable {
+struct SerifSize: ViewModifier, Animatable {
     var size: CGFloat
     var animatableData: CGFloat {
         get { size }

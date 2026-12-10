@@ -212,7 +212,8 @@ public struct PaywallView: View {
     /// The example person (their names come after the paywall).
     private static let other = "Ece"
 
-    /// Once the widgets are in, the pushes the app really sends (supabase/functions/notify), two
+    /// Once the widgets are in, the pushes of features the app has (Kaan 2026-12-09: no
+    /// "özledi" / heartbeat, those features are gone even if notify still has the code), two
     /// at a time (Kaan 2026-12-09): one drops in, then the next above it, both stay a while, and
     /// they leave together. A widget follows what a notification says. Then the phone rests.
     private func live() async {
@@ -221,8 +222,6 @@ public struct PaywallView: View {
         let rounds: [[(Banner, (() -> Void)?)]] = [
             [(Banner(title: o, body: String(localized: "eve vardı")), { onTheWay = false }),
              (Banner(title: "seni", body: String(localized: "\(o) Bulaşık liginde öne geçti. 5 · 4")), { herScore = 5 })],
-            [(Banner(title: o, body: String(localized: "seni özledi")), nil),
-             (Banner(title: o, body: String(localized: "sana kalp atışını gönderdi")), nil)],
         ]
         try? await Task.sleep(for: .seconds(1.4))
         while !Task.isCancelled {

@@ -34,10 +34,14 @@ struct SaveStep: View {
                 .rise(0, base: 0.2)
                 VStack(spacing: 10) {
                     GroupWord(text: String(localized: "Son bir adım."), size: 44, lit: false, delay: 0.4)
-                    Text(verbatim: model.copy.saveSubtitle)
-                        .font(Typography.body)
-                        .foregroundStyle(Palette.mute)
+                    // the second line of the title (Kaan 2026-12-09): smaller, quieter, same voice
+                    Text(verbatim: inviteNote)
+                        .font(Typography.serif(21))
+                        .foregroundStyle(Palette.ink.opacity(0.7))
                         .multilineTextAlignment(.center)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 12)
                         .rise(0, base: 0.9)
                 }
                 .padding(.top, 18)
@@ -76,12 +80,6 @@ struct SaveStep: View {
                         .padding(.top, 12)
                         .transition(.opacity)
                 }
-                Text(verbatim: inviteNote)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Palette.ink.opacity(0.6))
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 14)
-                    .rise(2, base: 1.1)
                 Spacer(minLength: 0)
                 VStack(spacing: 8) {
                     Text("Devam ederek koşulları kabul edersin.\nTam konumun kimseyle paylaşılmaz.")

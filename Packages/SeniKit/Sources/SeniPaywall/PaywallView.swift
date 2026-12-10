@@ -32,11 +32,10 @@ public struct PaywallView: View {
     /// How many widgets are on the phone so far (they arrive one by one).
     @State private var widgetsIn = 0
     /// The little life on the phone: a notification drops in, then the widget it's about changes.
-    @State private var note: String?
-    @State private var noteShown = false
-    @State private var sheWent = false
-    @State private var onTheWay = false
-    @State private var myScore = 3
+    /// The notifications on screen, newest first.
+    @State private var banners: [Banner] = []
+    @State private var onTheWay = true
+    @State private var herScore = 4
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.neonTint) private var tint
     @Environment(\.openURL) private var openURL
@@ -162,23 +161,25 @@ public struct PaywallView: View {
     private var homeScreen: some View {
         ZStack(alignment: .top) {
             widgets
-            // a notification, the way iOS drops one from the top
-            if let note {
-                NoteCard(name: String(localized: "Seni"), text: note, time: String(localized: "şimdi"), figure: kind.figure)
-                    .frame(width: 362 / 1.22)
-                    .scaleEffect(1.22)
-                    .padding(.top, 70)
-                    .opacity(noteShown ? 1 : 0)
-                    .offset(y: noteShown ? 0 : -40)
-                    .scaleEffect(noteShown ? 1 : 0.94, anchor: .top)
+            // notifications the way iOS shows them: each drops from above the screen, the newest
+            // on top pushing the last down; they leave together, up and away
+            VStack(spacing: 8) {
+                ForEach(banners) { banner in
+                    NoteCard(name: banner.title, text: banner.body, time: String(localized: "şimdi"), figure: kind.figure)
+                        .frame(width: 362 / 1.22)
+                        .scaleEffect(1.22)
+                        .frame(height: 66)
+                        .transition(.modifier(active: BannerAway(gone: true), identity: BannerAway(gone: false)))
+                }
             }
+            .padding(.top, 62)
         }
     }
 
     private var widgets: some View {
         VStack(alignment: .leading, spacing: 22) {
             WeekWidget(title: String(localized: "Spor"), me: [true, false, true, true],
-                       them: sheWent ? [true, true, false, true] : [true, true, false], otherName: Self.other)
+                       them: [true, true, false, true], otherName: Self.other)
                 .frame(width: 338, height: 158)
                 .modifier(Settle(shown: widgetsIn > 0))
             HStack(spacing: 22) {
@@ -195,7 +196,7 @@ public struct PaywallView: View {
                 }
                     .frame(width: 158, height: 158)
                     .modifier(Settle(shown: widgetsIn > 1))
-                LeagueWidget(title: String(localized: "Bulaşık"), them: 5, me: myScore, otherName: Self.other)
+                LeagueWidget(title: String(localized: "Bulaşık"), them: herScore, me: 4, otherName: Self.other)
                     .frame(width: 158, height: 158)
                     .modifier(Settle(shown: widgetsIn > 2))
             }
@@ -211,34 +212,42 @@ public struct PaywallView: View {
     /// The example person (their names come after the paywall).
     private static let other = "Ece"
 
-    /// Once the widgets are in: every few seconds a notification drops in, and a beat later the
-    /// widget it speaks of changes (Kaan 2026-12-09: "a little life, in the right dose"). Then it
-    /// lifts away and the phone rests. Round and round, quietly.
+    /// Once the widgets are in, the pushes the app really sends (supabase/functions/notify), two
+    /// at a time (Kaan 2026-12-09): one drops in, then the next above it, both stay a while, and
+    /// they leave together. A widget follows what a notification says. Then the phone rests.
     private func live() async {
         guard !reduceMotion else { return }
-        let events: [(String, () -> Void)] = [
-            (String(localized: "\(Self.other) bugün spora gitti."), { sheWent = true }),
-            (String(localized: "\(Self.other) yola çıktı · eve 12 dk"), { onTheWay = true }),
-            (String(localized: "Bulaşık ligi: bir puan aldın. 5 · 4"), { myScore = 4 }),
-            (String(localized: "\(Self.other) eve vardı."), { onTheWay = false }),
+        let o = Self.other
+        let rounds: [[(Banner, (() -> Void)?)]] = [
+            [(Banner(title: o, body: String(localized: "eve vardı")), { onTheWay = false }),
+             (Banner(title: "seni", body: String(localized: "\(o) Bulaşık liginde öne geçti. 5 · 4")), { herScore = 5 })],
+            [(Banner(title: o, body: String(localized: "seni özledi")), nil),
+             (Banner(title: o, body: String(localized: "sana kalp atışını gönderdi")), nil)],
         ]
-        try? await Task.sleep(for: .seconds(1.6))
+        try? await Task.sleep(for: .seconds(1.4))
         while !Task.isCancelled {
-            for (text, change) in events {
-                note = text
-                withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { noteShown = true }
-                try? await Task.sleep(for: .seconds(0.9))
+            for round in rounds {
+                for (banner, change) in round {
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.82)) { banners.insert(banner, at: 0) }
+                    if let change {
+                        try? await Task.sleep(for: .seconds(0.8))
+                        guard !Task.isCancelled else { return }
+                        withAnimation(.easeInOut(duration: 0.7)) { change() }
+                        try? await Task.sleep(for: .seconds(0.9))
+                    } else {
+                        try? await Task.sleep(for: .seconds(1.7))
+                    }
+                    guard !Task.isCancelled else { return }
+                }
+                try? await Task.sleep(for: .seconds(1.6))
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeInOut(duration: 0.7)) { change() }
-                try? await Task.sleep(for: .seconds(2.0))
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeIn(duration: 0.4)) { noteShown = false }
-                try? await Task.sleep(for: .seconds(2.2))
+                withAnimation(.easeIn(duration: 0.35)) { banners.removeAll() }
+                try? await Task.sleep(for: .seconds(2.6))
                 guard !Task.isCancelled else { return }
             }
-            // the week starts over, softly
-            withAnimation(.easeInOut(duration: 0.8)) { sheWent = false; myScore = 3 }
-            try? await Task.sleep(for: .seconds(1.6))
+            // she heads out again, the league evens up: softly, with nothing on screen
+            withAnimation(.easeInOut(duration: 0.8)) { onTheWay = true; herScore = 4 }
+            try? await Task.sleep(for: .seconds(1.4))
         }
     }
 
@@ -408,6 +417,24 @@ public struct PaywallView: View {
         guard !didUnlock else { return }
         didUnlock = true
         onUnlocked()
+    }
+}
+
+/// One notification on the paywall's phone.
+private struct Banner: Identifiable {
+    let id = UUID()
+    let title: String
+    let body: String
+}
+
+/// A banner off the top of the screen: where it comes from and where it goes, as iOS does.
+private struct BannerAway: ViewModifier {
+    let gone: Bool
+    func body(content: Content) -> some View {
+        content
+            .offset(y: gone ? -150 : 0)
+            .scaleEffect(gone ? 0.96 : 1, anchor: .top)
+            .opacity(gone ? 0 : 1)
     }
 }
 

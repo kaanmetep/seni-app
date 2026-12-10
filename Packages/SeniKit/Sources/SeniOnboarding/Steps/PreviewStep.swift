@@ -492,7 +492,7 @@ struct PreviewStep: View {
     /// trackers take turns so the stack reads like their real mix.
     private var notes: [(String, String, String)] {
         let other = otherName
-        let app = String(localized: "Seni")
+        let app = "seni"
         let first = { (style: Tracker.Style) in pickedTrackers.first { $0.style == style } }
         var lines: [String] = []
         if live.contains(.sleep) {

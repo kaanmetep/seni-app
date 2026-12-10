@@ -272,7 +272,8 @@ public struct LeagueWidget: View {
                 score(me, String(localized: "Sen"), lead: me > them)
             }
             Spacer(minLength: 0)
-            Text("\(them > me ? otherName : String(localized: "Sen")) önde")
+            Text(them == me ? String(localized: "Berabere")
+                 : String(localized: "\(them > me ? otherName : String(localized: "Sen")) önde"))
                 .font(.system(size: 11))
                 .foregroundStyle(Palette.mute)
         }

@@ -31,6 +31,12 @@ public struct PaywallView: View {
     @State private var didUnlock = false
     /// How many widgets are on the phone so far (they arrive one by one).
     @State private var widgetsIn = 0
+    /// The little life on the phone: a notification drops in, then the widget it's about changes.
+    @State private var note: String?
+    @State private var noteShown = false
+    @State private var sheWent = false
+    @State private var onTheWay = false
+    @State private var myScore = 3
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.neonTint) private var tint
     @Environment(\.openURL) private var openURL
@@ -61,7 +67,7 @@ public struct PaywallView: View {
         .padding(.horizontal, 24)
         .background { light.ignoresSafeArea() }
         .task { await subs.loadProducts() }
-        .task { await fillPhone() }
+        .task { await fillPhone(); await live() }
         .onChange(of: subs.isSubscribed) { _, now in if now { unlockOnce() } }
     }
 
@@ -132,7 +138,15 @@ public struct PaywallView: View {
         GeometryReader { geo in
             // as large as the room allows: the phone's top ~55% is what shows
             let width = min(geo.size.width * 0.86, geo.size.height / (PhoneMock<EmptyView>.aspect * 0.55))
-            PhoneMock(width: width) { homeScreen }
+            PhoneMock(width: width, glows: false) { homeScreen }
+                .background {
+                    // the screen's light, round and soft, never boxed in by the crop
+                    Ellipse()
+                        .fill(tint.bloom.color.opacity(0.13))
+                        .frame(width: width * 0.9, height: width * 0.9)
+                        .blur(radius: 40)
+                        .offset(y: width * 0.2)
+                }
                 .frame(width: width, height: geo.size.height, alignment: .top)
                 .clipped()
                 .mask(LinearGradient(stops: [.init(color: .white, location: 0),
@@ -146,17 +160,42 @@ public struct PaywallView: View {
 
     /// A home screen, in real iPhone points (see `PhoneMock`).
     private var homeScreen: some View {
+        ZStack(alignment: .top) {
+            widgets
+            // a notification, the way iOS drops one from the top
+            if let note {
+                NoteCard(name: String(localized: "Seni"), text: note, time: String(localized: "şimdi"), figure: kind.figure)
+                    .frame(width: 362 / 1.22)
+                    .scaleEffect(1.22)
+                    .padding(.top, 70)
+                    .opacity(noteShown ? 1 : 0)
+                    .offset(y: noteShown ? 0 : -40)
+                    .scaleEffect(noteShown ? 1 : 0.94, anchor: .top)
+            }
+        }
+    }
+
+    private var widgets: some View {
         VStack(alignment: .leading, spacing: 22) {
             WeekWidget(title: String(localized: "Spor"), me: [true, false, true, true],
-                       them: [true, true, false, true], otherName: Self.other)
+                       them: sheWent ? [true, true, false, true] : [true, true, false], otherName: Self.other)
                 .frame(width: 338, height: 158)
                 .modifier(Settle(shown: widgetsIn > 0))
             HStack(spacing: 22) {
-                PersonWidget(StatusTile(name: Self.other, icon: .home, status: String(localized: "Evde"),
-                                        meta: String(localized: "4 saattir")))
+                ZStack {
+                    if onTheWay {
+                        PersonWidget(StatusTile(name: Self.other, icon: .onTheWay, status: String(localized: "Yolda"),
+                                                meta: String(localized: "eve 12 dk")))
+                            .transition(.opacity)
+                    } else {
+                        PersonWidget(StatusTile(name: Self.other, icon: .home, status: String(localized: "Evde"),
+                                                meta: String(localized: "4 saattir")))
+                            .transition(.opacity)
+                    }
+                }
                     .frame(width: 158, height: 158)
                     .modifier(Settle(shown: widgetsIn > 1))
-                LeagueWidget(title: String(localized: "Bulaşık"), them: 5, me: 3, otherName: Self.other)
+                LeagueWidget(title: String(localized: "Bulaşık"), them: 5, me: myScore, otherName: Self.other)
                     .frame(width: 158, height: 158)
                     .modifier(Settle(shown: widgetsIn > 2))
             }
@@ -171,6 +210,37 @@ public struct PaywallView: View {
 
     /// The example person (their names come after the paywall).
     private static let other = "Ece"
+
+    /// Once the widgets are in: every few seconds a notification drops in, and a beat later the
+    /// widget it speaks of changes (Kaan 2026-12-09: "a little life, in the right dose"). Then it
+    /// lifts away and the phone rests. Round and round, quietly.
+    private func live() async {
+        guard !reduceMotion else { return }
+        let events: [(String, () -> Void)] = [
+            (String(localized: "\(Self.other) bugün spora gitti."), { sheWent = true }),
+            (String(localized: "\(Self.other) yola çıktı · eve 12 dk"), { onTheWay = true }),
+            (String(localized: "Bulaşık ligi: bir puan aldın. 5 · 4"), { myScore = 4 }),
+            (String(localized: "\(Self.other) eve vardı."), { onTheWay = false }),
+        ]
+        try? await Task.sleep(for: .seconds(1.6))
+        while !Task.isCancelled {
+            for (text, change) in events {
+                note = text
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { noteShown = true }
+                try? await Task.sleep(for: .seconds(0.9))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.7)) { change() }
+                try? await Task.sleep(for: .seconds(2.0))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeIn(duration: 0.4)) { noteShown = false }
+                try? await Task.sleep(for: .seconds(2.2))
+                guard !Task.isCancelled else { return }
+            }
+            // the week starts over, softly
+            withAnimation(.easeInOut(duration: 0.8)) { sheWent = false; myScore = 3 }
+            try? await Task.sleep(for: .seconds(1.6))
+        }
+    }
 
     private func fillPhone() async {
         guard widgetsIn == 0 else { return }

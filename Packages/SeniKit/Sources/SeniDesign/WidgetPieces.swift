@@ -211,6 +211,7 @@ public struct WeekWidget: View {
             }
             Text(verbatim: marks.map { "\($0.filter { $0 }.count)" } ?? "")
                 .font(Typography.serif(20))
+                .contentTransition(.numericText())
                 .foregroundStyle(Palette.ink)
                 .frame(width: 26, alignment: .trailing)
         }
@@ -284,6 +285,7 @@ public struct LeagueWidget: View {
         VStack(spacing: 2) {
             Text(verbatim: "\(n)")
                 .font(Typography.serif(42))
+                .contentTransition(.numericText())
                 .foregroundStyle(Palette.ink.opacity(lead ? 1 : 0.55))
             Text(verbatim: name)
                 .font(.system(size: 11, weight: .medium))

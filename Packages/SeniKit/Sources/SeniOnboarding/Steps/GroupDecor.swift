@@ -184,17 +184,15 @@ private enum Scene {
 
     /// How far above the bottom each landscape's horizon stands. Kept low, so the drawings
     /// leave clear air under the choices (Kaan 2026-12-08: they came too close to the options).
-    /// Leagues has three rows of choices: its horizon sits right down at the bottom.
     static func horizon(_ group: TrackerGroup) -> CGFloat {
         switch group {
-        case .now, .numbers: 92
-        case .goals: 16
-        case .leagues: 8
+        // every slide has two rows of choices now (leagues lost its third, 2026-12-09), so the
+        // landscapes all stand at one height (Kaan: up, level with the first two)
+        case .now, .numbers, .goals, .leagues: 92
         }
     }
 
-    /// Leagues' podium and cup are tall: drawn a size smaller so they stay under its third row.
-    static func shrink(_ group: TrackerGroup) -> CGFloat { group == .leagues ? 0.84 : 1 }
+    static func shrink(_ group: TrackerGroup) -> CGFloat { 1 }
 
     static func pieces(_ group: TrackerGroup) -> [Piece] {
         switch group {
@@ -220,10 +218,8 @@ private enum Scene {
             [Piece(keys: nil, draw: horizon),
              Piece(keys: nil, draw: podium),
              Piece(keys: ["late"], draw: clock),
-             Piece(keys: ["coffee"], draw: coffee),
              Piece(keys: ["bill"], draw: receipt),
              Piece(keys: ["poop"], draw: toilet),
-             Piece(keys: ["morning"], draw: morningSun),
              Piece(keys: ["dishes"], draw: plates),
              Piece(keys: ["dinner"], draw: forkKnife)]
         }

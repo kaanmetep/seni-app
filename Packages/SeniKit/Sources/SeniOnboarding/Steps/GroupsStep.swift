@@ -83,7 +83,9 @@ struct GroupsStep: View {
                                                     .animation(Motion.ease(0.9))))
                 }
                 ForEach(TrackerGroup.allCases) { group in
-                    if !choosing || group == active {
+                    // while choosing, the first row stays and shows the open group: its name is
+                    // rewritten in place when the slide changes (see `NameRelay`)
+                    if !choosing || group == .now {
                         row(group)
                             .modifier(Fold(amount: folded && group != active ? 1 : 0,
                                            rows: group.rawValue - active.rawValue))
@@ -241,8 +243,9 @@ struct GroupsStep: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func nameBlock(_ group: TrackerGroup) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private func nameBlock(_ row: TrackerGroup) -> some View {
+        let group = choosing ? active : row
+        return VStack(alignment: .leading, spacing: 0) {
             // "01 — 04" only once the slides start (the intro has just the names)
             VStack(alignment: .leading, spacing: 0) {
             if choosing {
@@ -250,6 +253,8 @@ struct GroupsStep: View {
                     .font(Typography.mono)
                     .foregroundStyle(Palette.faint)
                     .padding(.bottom, 6)
+                    .contentTransition(.numericText())
+                    .animation(Motion.ease(0.6), value: group)
                     .transition(.opacity.animation(Motion.ease(0.6).delay(0.9)))
             }
             GroupWord(text: group.name, size: size(group), lit: swelled && group == active,
@@ -554,12 +559,38 @@ private struct GroupWord: View {
     @State private var shown = false
     /// The letters have cooled from the pink they land in to ink.
     @State private var cooled = false
+    /// The name being rewritten (the old and the new), and how far along, 0…1.
+    @State private var relay: (from: String, to: String)?
+    @State private var relayProgress: Double = 1
     @Environment(\.neonTint) private var tint
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var letters: [String] { text.map(String.init) }
 
     var body: some View {
-        word
+        Group {
+            if let relay {
+                NameRelay(from: relay.from, to: relay.to, p: relayProgress)
+                    .modifier(SerifSize(size: size))
+            } else {
+                word
+            }
+        }
+            .onChange(of: text) { old, new in
+                guard shown, old != new, !reduceMotion else { return }
+                // swapped in and out as is: the pen is the whole transition
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                withTransaction(quiet) {
+                    relay = (old, new)
+                    relayProgress = 0
+                }
+                withAnimation(.linear(duration: NameRelay.duration(old, new))) {
+                    relayProgress = 1
+                } completion: {
+                    withTransaction(quiet) { relay = nil }
+                }
+            }
             .background {
                 // the open group's glow, low behind the letters
                 Capsule()
@@ -596,6 +627,95 @@ private struct GroupWord: View {
             }
         }
         .modifier(SerifSize(size: size))
+    }
+}
+
+/// One name rewritten into the next with the app's own pen (Kaan 2026-12-09: the slides'
+/// names fading out and in were plain; "something in the app's own style").
+///
+/// The pink full stop is the pen. It runs back over the old name, right to left, and each
+/// letter it passes flares pink and goes out; at the start of the line it turns, and runs
+/// forward writing the new name, each letter lighting up pink behind it and cooling to ink;
+/// it comes to rest as the new name's full stop. One point of light, one motion, nothing else
+/// moves: the same pen that drew the heart on the first screen.
+private struct NameRelay: View, Animatable {
+    let from: String
+    let to: String
+    var p: Double
+    var animatableData: Double { get { p } set { p = newValue } }
+
+    @Environment(\.neonTint) private var tint
+    /// Letter centres and widths of the two names (measured; equal shares until then).
+    @State private var fromMids: [Int: CGFloat] = [:]
+    @State private var toMids: [Int: CGFloat] = [:]
+    @State private var fromWidth: CGFloat = 0
+    @State private var toWidth: CGFloat = 0
+
+    static func stem(_ s: String) -> [String] {
+        (s.hasSuffix(".") ? String(s.dropLast()) : s).map(String.init)
+    }
+
+    /// Seconds: a beat to turn, and a steady pace per letter both ways.
+    static func duration(_ from: String, _ to: String) -> Double {
+        0.45 + 0.065 * Double(stem(from).count + stem(to).count)
+    }
+
+    /// The share of the time spent going back over the old name.
+    private var turn: Double {
+        let a = Double(Self.stem(from).count), b = Double(Self.stem(to).count)
+        return a / max(a + b, 1)
+    }
+
+    private static func ease(_ t: Double) -> Double { (1 - cos(.pi * min(max(t, 0), 1))) / 2 }
+
+    /// Where the pen is, from the start of the line.
+    private var pen: CGFloat {
+        p < turn ? fromWidth * CGFloat(1 - Self.ease(p / turn))
+                 : toWidth * CGFloat(Self.ease((p - turn) / (1 - turn)))
+    }
+
+    var body: some View {
+        let back = p < turn
+        ZStack(alignment: .leading) {
+            letters(Self.stem(from), mids: fromMids, width: fromWidth, writing: false)
+                .opacity(back ? 1 : 0)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { fromWidth = $0 }
+            letters(Self.stem(to), mids: toMids, width: toWidth, writing: true)
+                .opacity(back ? 0 : 1)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { toWidth = $0 }
+            // the pen: the full stop, brighter while it moves
+            Text(verbatim: ".")
+                .foregroundStyle(tint.glow.color)
+                .shadow(color: tint.glow.color.opacity(0.95), radius: 9)
+                .shadow(color: tint.glow.color.opacity(0.5), radius: 3)
+                .offset(x: pen)
+        }
+        .coordinateSpace(.named("relay"))
+    }
+
+    private func letters(_ list: [String], mids: [Int: CGFloat], width: CGFloat, writing: Bool) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(list.enumerated()), id: \.offset) { i, letter in
+                let mid = mids[i] ?? width * (CGFloat(i) + 0.5) / CGFloat(max(list.count, 1))
+                // how far the pen is past this letter (going back: not yet reached it)
+                let past = pen - mid
+                let on = min(max(past / 10 + 0.5, 0), 1)
+                let heat = writing ? max(0, 1 - Double(past) / Double(max(width * 0.45, 1)))
+                                   : max(0, 1 - Double(past) / 24)
+                Text(verbatim: letter)
+                    .foregroundStyle(Palette.ink)
+                    .overlay {
+                        Text(verbatim: letter)
+                            .foregroundStyle(tint.glow.color)
+                            .shadow(color: tint.glow.color.opacity(0.8), radius: 8)
+                            .opacity(heat)
+                    }
+                    .opacity(on)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("relay")).midX } action: { x in
+                        if writing { toMids[i] = x } else { fromMids[i] = x }
+                    }
+            }
+        }
     }
 }
 

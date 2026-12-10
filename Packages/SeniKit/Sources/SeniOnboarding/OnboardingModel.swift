@@ -173,8 +173,13 @@ public final class OnboardingModel {
         }
     }
 
+    /// Offered in the catalog later (Settings), but not on the onboarding slides
+    /// (Kaan 2026-12-09: the leagues slide is two rows, the essentials).
+    static let laterOnly: Set<Tracker.ID> = ["morning", "coffee"]
+
     func options(in group: TrackerGroup) -> [Tracker] {
-        TrackerCatalog.suggestions(for: draft.kind, in: group) + draft.customTrackers.filter { $0.group == group }
+        TrackerCatalog.suggestions(for: draft.kind, in: group).filter { !Self.laterOnly.contains($0.id) }
+            + draft.customTrackers.filter { $0.group == group }
     }
 
     func selectedCount(in group: TrackerGroup) -> Int {

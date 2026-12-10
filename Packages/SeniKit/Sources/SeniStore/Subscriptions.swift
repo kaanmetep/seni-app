@@ -64,6 +64,11 @@ public final class Subscriptions {
 
     public func refreshEntitlement() async {
         #if DEBUG
+        // a dev phone back to "never subscribed": `-seniResetPremium` forgets a fake purchase
+        // and revokes nothing else (Xcode StoreKit-testing purchases go with the app's deletion)
+        if ProcessInfo.processInfo.arguments.contains("-seniResetPremium") {
+            UserDefaults.standard.removeObject(forKey: Self.debugFakeKey)
+        }
         // simulator E2E without StoreKit: `-seniFakePremium`
         if ProcessInfo.processInfo.arguments.contains("-seniFakePremium") {
             activeUntil = Date().addingTimeInterval(3 * 86400)
@@ -88,6 +93,9 @@ public final class Subscriptions {
         let previous = activeUntil
         activeUntil = best?.0
         activePlan = best?.1
+        #if DEBUG
+        print("seni.subs: active until \(String(describing: best?.0)), plan \(String(describing: best?.1))")
+        #endif
         if let until = best?.0, until > (previous ?? .distantPast) { onRenewal?(until) }
     }
 

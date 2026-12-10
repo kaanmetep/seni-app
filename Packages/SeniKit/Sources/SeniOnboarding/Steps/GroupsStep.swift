@@ -25,8 +25,8 @@ struct GroupsStep: View {
     /// "Başlayalım" pressed: everything but the first name folds up into it, before it moves
     /// (Kaan 2026-12-09: the words sinking out of focus while the name slid up over them).
     @State private var folded = false
-    /// "Geç" is on offer: from a moment after the page arrives until the last name comes
-    /// (Kaan 2026-12-09: moved here from the first screen).
+    /// The intro can be skipped with a tap anywhere: from when "Şu an."'s second line is in
+    /// until the last name comes (Kaan 2026-12-09: no "Geç" button, just a tap).
     @State private var skipOffered = false
     /// Each skip dissolves the intro to its finished state (see `skip`).
     @State private var take = 0
@@ -151,7 +151,6 @@ struct GroupsStep: View {
                     .allowsHitTesting(introDone && !swelled)
                     .animation(Motion.ease(introDone && !swelled ? 0.6 : 0.35), value: swelled)
                     .animation(Motion.ease(0.6), value: introDone)
-                skipButton
                 // …and "Tamam" comes once the slide has settled
                 GoButton(active == .leagues ? "Bitti" : "Tamam", action: done)
                     .opacity(choosing ? 1 : 0)
@@ -161,34 +160,22 @@ struct GroupsStep: View {
         }
         .task { await playIntro() }
         .task { await offerSkip() }
-    }
-
-    /// "Geç" (the way films do "Skip Intro"): a quiet word in the very spot where "Başlayalım"
-    /// will be. Pressed, the intro dissolves to its finished state and the finger is right on
-    /// the button.
-    private var skipButton: some View {
-        let shown = skipOffered && !introDone
-        return Button(action: skip) {
-            Text("Geç")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Palette.mute)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 14)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-        .opacity(shown ? 0.75 : 0)
-        .animation(.easeInOut(duration: 0.8), value: shown)
-        .allowsHitTesting(shown)
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded {
+            guard skipOffered, !introDone else { return }
+            skip()
+        })
     }
 
     private func offerSkip() async {
         guard !instant, !model.groupsPlayed, !reduceMotion else { return }
-        try? await Task.sleep(for: .seconds(1.0))
+        // the second line under "Şu an." has come up (see `nameBlock`)
+        let open = Self.linesStart(.now) + 0.85 + 0.4
+        try? await Task.sleep(for: .seconds(open))
         guard !Task.isCancelled, !introDone else { return }
         skipOffered = true
-        // gone as the last name arrives: from there the rest is a moment away
-        try? await Task.sleep(for: .seconds(Self.nameDelay(.leagues) - 1.0))
+        // over as the last name arrives: from there the rest is a moment away
+        try? await Task.sleep(for: .seconds(Self.nameDelay(.leagues) - open))
         skipOffered = false
     }
 

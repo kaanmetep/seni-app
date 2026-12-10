@@ -13,41 +13,39 @@ import SwiftUI
 /// as heart / rings / loops) is archived in docs/friend-modes/ for when those modes return.
 /// The first screen, and a way past its opening (Kaan 2026-12-09): from about a second after
 /// the first widget starts being written, one tap anywhere goes straight to the finished
-/// screen. The opening dissolves into the finished screen as it is when coming back (which
-/// settles in softly by itself): a crossfade with a little blur, and one soft beat.
+/// screen. Plain, and plainly a skip (Kaan 2026-12-09: the soft dissolve into a screen that
+/// settled in by itself was too much): a cut, the way a film's "skip intro" is. The opening
+/// dips to dark at once, and the finished screen comes up from it whole, still: the heart
+/// already on, the widgets lit, the words in place. One tick.
 struct WelcomeScreen: View {
     let model: OnboardingModel
     @State private var take = 0
+    @State private var skipped = false
 
     var body: some View {
         ZStack {
-            WelcomeStep(model: model, onSkip: skip)
+            WelcomeStep(model: model, onSkip: skip, finished: skipped)
                 .id(take)
-                .transition(.asymmetric(insertion: .opacity,
-                                        removal: .modifier(active: SoftOut(on: true), identity: SoftOut(on: false))))
+                .transition(.asymmetric(
+                    insertion: .opacity.animation(.easeOut(duration: 0.55).delay(0.28)),
+                    removal: .opacity.animation(.easeIn(duration: 0.28))))
         }
     }
 
     private func skip() {
-        Haptics.softBeat()
-        withAnimation(Motion.ease(0.9)) { take += 1 }
-    }
-}
-
-/// The opening going: fading, softening, drawing back a touch.
-private struct SoftOut: ViewModifier {
-    let on: Bool
-    func body(content: Content) -> some View {
-        content
-            .opacity(on ? 0 : 1)
-            .blur(radius: on ? 8 : 0)
-            .scaleEffect(on ? 0.98 : 1)
+        Haptics.tick()
+        withAnimation(.easeInOut(duration: 0.28)) {
+            skipped = true
+            take += 1
+        }
     }
 }
 
 struct WelcomeStep: View {
     let model: OnboardingModel
     var onSkip: (() -> Void)?
+    /// Arrived by a skip: everything is simply there, nothing settles in.
+    let finished: Bool
     /// One tap skips the rest of the opening (see `WelcomeScreen`): open from about a second
     /// into the first widget's writing until the way in arrives.
     @State private var skippable = false
@@ -65,12 +63,15 @@ struct WelcomeStep: View {
     private var wordsReady: Bool { !isOpening || widgetsDone }
     /// Seconds after the widgets are done (opening) or after appearing (coming back).
     private func after(_ opening: Double, else back: Double) -> Double {
-        isOpening ? opening - Opening.widgetsDone : back
+        isOpening ? opening - Opening.widgetsDone : (finished ? 0 : back)
     }
 
-    init(model: OnboardingModel, onSkip: (() -> Void)? = nil) {
+    init(model: OnboardingModel, onSkip: (() -> Void)? = nil, finished: Bool = false) {
         self.model = model
         self.onSkip = onSkip
+        self.finished = finished
+        _wallGlow = State(initialValue: finished ? 1 : 0)
+        _isRoomLit = State(initialValue: finished)
         _isOpening = State(initialValue: !model.openingPlayed)
         _camera = State(initialValue: model.openingPlayed ? 1 : 0)
         _dock = State(initialValue: model.openingPlayed ? 1 : 0)
@@ -163,11 +164,11 @@ struct WelcomeStep: View {
 
     /// The title arrives a touch slower and softer than everything else: the title card.
     private var titleEntrance: Entrance {
-        Entrance(duration: 1.25, distance: 12, blur: 9, stagger: 0)
+        finished ? Self.inPlace : Entrance(duration: 1.25, distance: 12, blur: 9, stagger: 0)
     }
 
     private var wordsEntrance: Entrance {
-        Entrance(duration: 1.0, distance: 10, blur: 4, stagger: 0.09)
+        finished ? Self.inPlace : Entrance(duration: 1.0, distance: 10, blur: 4, stagger: 0.09)
     }
     /// For the scaffold's own bottom entrance: none (this screen times its bottom row itself).
     private static let inPlace = Entrance(duration: 0.01, distance: 0, blur: 0, stagger: 0)
@@ -394,7 +395,7 @@ struct WelcomeStep: View {
 
     private var sign: some View {
         DockingSign(figure: figure, isOpening: isOpening, reduceMotion: reduceMotion,
-                    lit: false, camera: camera, dock: dock)
+                    lit: finished, camera: camera, dock: dock)
     }
 
     /// The sign, drawn fresh on every frame of the camera's pull-back and of its trip home
@@ -511,6 +512,7 @@ struct WelcomeStep: View {
             .offset(y: Self.dy)
             .opacity(wallOut ? 0 : wallGlow)
             .task {
+                guard !finished else { return }
                 let done = isOpening ? Opening.penLifts : 0.1 + 1.55
                 // the wall warms up 0.95 s before the pen lifts (Kaan; was 0.8, moved with the
                 // sign's switch-on 2026-12-09)

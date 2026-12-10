@@ -361,29 +361,6 @@ public struct ThreadStroke: Shape {
     }
 }
 
-/// A stretch of the stroke, [from, to], in one width (a hairline of the thread drawn elsewhere,
-/// e.g. behind the groups' intro).
-public struct ThreadSegment: Shape {
-    let figure: ThreadFigure
-    public var from: CGFloat
-    public var to: CGFloat
-    public var width: CGFloat
-    var span: ThreadSpan
-
-    public init(_ figure: ThreadFigure, from: CGFloat = 0, to: CGFloat, width: CGFloat, span: ThreadSpan = .standard) {
-        self.figure = figure; self.from = from; self.to = to; self.width = width; self.span = span
-    }
-
-    public var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(from, to) }
-        set { from = newValue.first; to = newValue.second }
-    }
-
-    public func path(in rect: CGRect) -> Path {
-        figure.outline(in: rect, from: max(0, from), to: min(1, to), width: width, span: span, uniform: true)
-    }
-}
-
 /// A short, soft-edged highlight that travels along the stroke: light moving through the tube.
 private struct ThreadGlint: Shape {
     let figure: ThreadFigure

@@ -106,18 +106,17 @@ struct GroupsStep: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: choosing ? .top : .center)
             .padding(.bottom, choosing ? 0 : 30)
-            .backgroundPreferenceValue(IntroAnchors.self) { anchors in
+            .background {
                 // the page drawing itself behind the names (see IntroBackdrop)
-                GeometryReader { proxy in
-                    IntroBackdrop(anchors: anchors, proxy: proxy, figure: model.draft.kind.figure,
-                                  starts: instant ? nil : Dictionary(uniqueKeysWithValues: TrackerGroup.allCases.map {
+                if !choosing {
+                    IntroBackdrop(starts: instant ? nil : Dictionary(uniqueKeysWithValues: TrackerGroup.allCases.map {
                                       ($0, Self.nameDelay($0) + 0.25)
                                   }),
-                                  finaleAt: instant ? nil : Self.linesStart(.leagues) + 1.0)
+                                  warmAt: instant ? nil : Self.linesStart(.leagues) + 1.6)
+                        .opacity(swelled ? 0 : 1)
+                        .animation(Motion.ease(0.9), value: swelled)
+                        .transition(.opacity.animation(Motion.ease(0.9)))
                 }
-                .opacity(choosing || swelled ? 0 : 1)
-                .animation(Motion.ease(0.9), value: swelled)
-                .animation(Motion.ease(0.9), value: choosing)
             }
         } aside: {
             if choosing {
@@ -180,8 +179,6 @@ struct GroupsStep: View {
             nameBlock(group)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // added to the name's anchor, not in place of it
-        .transformAnchorPreference(key: IntroAnchors.self, value: .bounds) { $0["row-\(group.rawValue)"] = $1 }
         .padding(.vertical, choosing ? 0 : 14)
 
         .padding(.top, choosing ? 14 : 0)
@@ -202,7 +199,6 @@ struct GroupsStep: View {
             }
             GroupWord(text: group.name, size: size(group), lit: swelled && group == active,
                       delay: instant ? nil : (choosing ? 0.3 : Self.nameDelay(group)))
-                .anchorPreference(key: IntroAnchors.self, value: .bounds) { ["name-\(group.rawValue)": $0] }
             }
             if !choosing {
                 // the line under the name comes in its two halves: the first, then the second

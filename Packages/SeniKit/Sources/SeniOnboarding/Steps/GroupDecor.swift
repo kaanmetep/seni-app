@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import SeniCore
 import SeniDesign
 
@@ -89,183 +92,179 @@ struct GroupGlyph: View {
 
 // MARK: The intro's backdrop
 
-/// Where the intro's names and rows are (for `IntroBackdrop`).
-struct IntroAnchors: PreferenceKey {
-    static let defaultValue: [String: Anchor<CGRect>] = [:]
-    static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
-        value.merge(nextValue()) { $1 }
-    }
-}
-
-/// Behind the groups' intro (Kaan, 2026-12-09: the page was bare; "while Şu an comes, its
-/// things draw themselves in the background, more with every group, until the whole page is
-/// drawn — quiet lines, the focus stays on the names").
+/// Behind the groups' intro, over the whole page (Kaan, 2026-12-09: "draw them right in the
+/// background, big, building an order inside the chaos").
 ///
-/// As each name writes itself in, a few more of its things are drawn beside it, to the right of
-/// the name, in hairlines far below the text in weight: the moon, the alarm clock and the
-/// battery beside "Şu an.", the map pins and the hourglass beside "Sayılar.", and so on. Each
-/// is drawn by a pen whose fresh ink is the tint and cools to ink behind it. When the four are
-/// there, one thread runs across the empty foot of the page and becomes the heart, the app's
-/// own mark: everything they follow, tied up in one line. The heart takes one slow breath of
-/// pink and keeps a little of it: the page's one place of colour at rest.
+/// As each name writes itself in, its things are drawn big and faint across the page: the
+/// house, the moon, the alarm clock and the battery with "Şu an.", then the calendar, the map
+/// pins and the hourglass, and so on, from the top of the page down. Each lands at its own
+/// size and tilt, so while it builds it reads as a scatter. But they all stand on one hidden
+/// line, and when the last of them is drawn, the scatter is a heart: everything they will
+/// follow, and what it's all for. Then the whole drawing takes one slow breath of the tint and
+/// keeps a little of it: the page's one place of colour at rest. Each line is drawn by a pen
+/// whose fresh ink is the tint and cools to a whisper of ink behind it, far below the names.
 struct IntroBackdrop: View {
-    let anchors: [String: Anchor<CGRect>]
-    let proxy: GeometryProxy
-    let figure: ThreadFigure
     /// When each group's things start drawing; nil = already drawn.
     let starts: [TrackerGroup: Double]?
-    /// When the thread at the foot starts; nil = already drawn.
-    let finaleAt: Double?
+    /// When the drawing breathes the tint; nil = already warm.
+    let warmAt: Double?
+
+    @State private var warmth: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let size = proxy.size
-        ZStack(alignment: .topLeading) {
-            ForEach(TrackerGroup.allCases) { group in
-                if let name = anchors["name-\(group.rawValue)"].map({ proxy[$0] }) {
-                    ForEach(Array(Self.layout(group, beside: name, width: size.width).enumerated()), id: \.offset) { order, item in
-                        InkDrawing(shape: Sketch(draw: item.frame.draw, viewport: item.frame.viewport),
-                                   delay: starts.map { ($0[group] ?? 0) + Double(order) * 0.45 })
-                            .frame(width: item.rect.width, height: item.rect.height)
-                            .position(x: item.rect.midX, y: item.rect.midY)
-                    }
+        GeometryReader { proxy in
+            // the whole screen, whatever padding the page has
+            let origin = proxy.frame(in: .global).origin
+            let screen = Self.screenSize(fallback: proxy.size)
+            ZStack(alignment: .topLeading) {
+                ForEach(Self.placements(in: screen), id: \.index) { item in
+                    InkDrawing(shape: Sketch(draw: item.frame.draw, viewport: item.frame.viewport),
+                               delay: starts.map { ($0[item.group] ?? 0) + Double(item.order) * 0.3 },
+                               warmth: warmth)
+                        .frame(width: item.size.width, height: item.size.height)
+                        .rotationEffect(.degrees(item.tilt))
+                        .position(item.center)
                 }
             }
-            if let last = anchors["row-\(TrackerGroup.leagues.rawValue)"].map({ proxy[$0] }) {
-                // in the clear air between the last row and the bottom row (never behind the button)
-                let top = last.maxY + 8
-                let height = min(max(0, size.height - 6 - top), 150)
-                if height > 44 {
-                    FootThread(figure: figure, delay: finaleAt)
-                        .frame(width: size.width + 56, height: height)
-                        .position(x: size.width / 2, y: top + height / 2)
-                }
-            }
+            .frame(width: screen.width, height: screen.height, alignment: .topLeading)
+            .offset(x: -origin.x, y: -origin.y)
         }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-
-    /// Which of a group's things go beside its name (the row already has the first one on its
-    /// left), and their share of the room.
-    private static func picks(_ group: TrackerGroup) -> [(index: Int, share: CGFloat)] {
-        switch group {
-        case .now: [(1, 0.3), (2, 0.36), (3, 0.34)]
-        case .numbers: [(1, 0.66), (2, 0.34)]
-        case .goals: [(2, 1)]
-        case .leagues: [(1, 0.34), (2, 0.3), (3, 0.36)]
+        .task {
+            guard let warmAt, !reduceMotion else { warmth = 0.45; return }
+            try? await Task.sleep(for: .seconds(warmAt))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 1.2)) { warmth = 1 }
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 2.4)) { warmth = 0.45 }
         }
     }
 
-    /// The things beside a name: from a little after the name to the text's right edge, standing on
-    /// one line a little under the name's baseline, none taller than the name.
-    private static func layout(_ group: TrackerGroup, beside name: CGRect, width: CGFloat)
-        -> [(frame: Scene.Frame, rect: CGRect)] {
-        let motifs = Scene.motifs(group)
-        // inside the page's margin, like the text (bleeding off the edge looked misaligned)
-        let x0 = name.maxX + 26, x1 = width - 2
-        guard x1 - x0 > 40 else { return [] }
-        let ground = name.maxY - 6
-        let tallest = name.height * 0.78
-        var x = x0
-        var out: [(Scene.Frame, CGRect)] = []
-        for pick in picks(group) where pick.index < motifs.count {
-            let frame = motifs[pick.index]
-            let room = (x1 - x0) * pick.share
-            let aspect = frame.viewport.height / frame.viewport.width
-            let w = min(room * 0.86, tallest / aspect), h = w * aspect
-            out.append((frame, CGRect(x: x + (room - w) / 2, y: ground - h, width: w, height: h)))
-            x += room
+    private static func screenSize(fallback: CGSize) -> CGSize {
+        #if canImport(UIKit)
+        UIScreen.main.bounds.size
+        #else
+        fallback
+        #endif
+    }
+
+    private struct Placement {
+        let index: Int
+        let group: TrackerGroup
+        /// Its turn within its group.
+        let order: Int
+        let frame: Scene.Frame
+        let center: CGPoint
+        let size: CGSize
+        let tilt: Double
+    }
+
+    /// Every group's things, spaced evenly along a heart as tall as the page. The topmost
+    /// places go to the first group, the lowest to the last, so the page fills from the top.
+    /// Sizes and tilts vary (fixed, not random: the same page every time).
+    private static func placements(in screen: CGSize) -> [Placement] {
+        let groups = TrackerGroup.allCases
+        // each group's things, then a second time round for the bigger groups: enough of them
+        // that, spaced along the heart, the heart reads
+        func things(_ g: TrackerGroup) -> [Scene.Frame] {
+            let m = Scene.motifs(g, grounded: false)
+            return (0..<(g == .now || g == .leagues ? 6 : 5)).map { m[$0 % m.count] }
+        }
+        let count = groups.reduce(0) { $0 + things($1).count }
+
+        // the heart: x = 16 sin³t, y = −(13 cos t − 5 cos 2t − 2 cos 3t − cos 4t)
+        let steps = 720
+        var points: [CGPoint] = [], lengths: [CGFloat] = [0]
+        for i in 0...steps {
+            let t = CGFloat(i) / CGFloat(steps) * 2 * .pi
+            let x = 16 * pow(sin(t), 3)
+            let y = -(13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t))
+            points.append(CGPoint(x: x, y: y))
+            if i > 0 { lengths.append(lengths[i - 1] + hypot(x - points[i - 1].x, y - points[i - 1].y)) }
+        }
+        let total = lengths.last ?? 1
+        let sx = screen.width * 0.43 / 16
+        let top = screen.height * 0.13, bottom = screen.height * 0.93
+        let sy = (bottom - top) / 29     // y runs about −12 … 17
+        func map(_ p: CGPoint) -> CGPoint { CGPoint(x: screen.width / 2 + p.x * sx, y: top + (p.y + 12) * sy) }
+
+        var spots: [CGPoint] = []
+        var j = 0
+        for k in 0..<count {
+            let target = (CGFloat(k) + 0.5) / CGFloat(count) * total
+            while j < lengths.count - 1, lengths[j] < target { j += 1 }
+            spots.append(map(points[j]))
+        }
+        spots.sort { $0.y < $1.y }
+
+        let sizes: [CGFloat] = [1.05, 0.82, 0.95, 1.18, 0.78, 1.0, 0.9, 1.12, 0.85, 1.0, 0.8, 1.1, 0.92, 0.86, 1.08, 0.8, 0.97]
+        let tilts: [Double] = [-11, 8, -4, 13, -9, 5, -14, 10, -6, 12, -3, 9, -12, 6, -8, 11, -5]
+        let base = screen.width * 0.17
+        var out: [Placement] = []
+        var next = 0
+        for group in groups {
+            let motifs = things(group)
+            let mine = spots[next..<min(next + motifs.count, spots.count)].sorted { $0.x < $1.x }
+            for (order, (frame, spot)) in zip(motifs, mine).enumerated() {
+                let i = next + order
+                let side = base * sizes[i % sizes.count]
+                let v = frame.viewport.size
+                let scale = side / max(v.width, v.height)
+                out.append(Placement(index: i, group: group, order: order, frame: frame, center: spot,
+                                     size: CGSize(width: v.width * scale, height: v.height * scale),
+                                     tilt: tilts[i % tilts.count]))
+            }
+            next += motifs.count
         }
         return out
     }
 }
 
 /// A hairline drawing penned in: ink at a whisper behind the text, the stretch just drawn in
-/// the tint, cooling as the pen moves on.
+/// the tint, cooling as the pen moves on. `warmth` lays the tint over all of it.
 private struct InkDrawing<S: Shape>: View {
     let shape: S
     let delay: Double?
+    let warmth: Double
     @State private var t: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Inked(shape: shape, t: t)
+        Inked(shape: shape, t: t, warmth: warmth)
             .task {
                 guard let delay, !reduceMotion else { t = 1; return }
                 try? await Task.sleep(for: .seconds(delay))
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeInOut(duration: 1.5)) { t = 1 }
+                withAnimation(.easeInOut(duration: 1.3)) { t = 1 }
             }
     }
 
     private struct Inked: View, Animatable {
         let shape: S
         var t: Double
-        var animatableData: Double { get { t } set { t = newValue } }
-        @Environment(\.neonTint) private var tint
-
-        var body: some View {
-            let style = StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round)
-            ZStack {
-                shape.trim(from: 0, to: t).stroke(Palette.ink.opacity(0.17), style: style)
-                if t > 0, t < 1 {
-                    shape.trim(from: max(0, t - 0.14), to: t)
-                        .stroke(tint.glow.color.opacity(0.55), style: style)
-                        .shadow(color: tint.glow.color.opacity(0.5), radius: 3)
-                }
-            }
-        }
-    }
-}
-
-/// The thread across the foot of the page, the heart in its middle: drawn left to right like
-/// the opening's sign, then one slow breath of the tint, and a little of it stays.
-private struct FootThread: View {
-    let figure: ThreadFigure
-    let delay: Double?
-    @State private var t: Double = 0
-    @State private var warmth: Double = 0
-    @Environment(\.neonTint) private var tint
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Thread(figure: figure, t: t, warmth: warmth, tint: tint)
-            .task {
-                guard let delay, !reduceMotion else { t = 1; warmth = 0.35; return }
-                try? await Task.sleep(for: .seconds(delay))
-                guard !Task.isCancelled else { return }
-                withAnimation(.timingCurve(0.45, 0.05, 0.3, 1, duration: 2.8)) { t = 1 }
-                try? await Task.sleep(for: .seconds(2.6))
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 1.1)) { warmth = 1 }
-                try? await Task.sleep(for: .seconds(1.1))
-                withAnimation(.easeInOut(duration: 2.2)) { warmth = 0.35 }
-            }
-    }
-
-    private struct Thread: View, Animatable {
-        let figure: ThreadFigure
-        var t: Double
         var warmth: Double
-        let tint: NeonTint
         var animatableData: AnimatablePair<Double, Double> {
             get { AnimatablePair(t, warmth) }
             set { t = newValue.first; warmth = newValue.second }
         }
+        @Environment(\.neonTint) private var tint
 
         var body: some View {
+            let style = StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round)
             ZStack {
-                ThreadSegment(figure, to: t, width: 1.3).fill(Palette.ink.opacity(0.2))
-                // the warmth: the same line in the tint, glowing
-                ThreadSegment(figure, to: t, width: 1.5)
-                    .fill(tint.glow.color)
-                    .shadow(color: tint.glow.color.opacity(0.8), radius: 6)
-                    .opacity(0.7 * warmth)
+                shape.trim(from: 0, to: t).stroke(Palette.ink.opacity(0.09), style: style)
+                if warmth > 0 {
+                    shape.trim(from: 0, to: t)
+                        .stroke(tint.glow.color.opacity(0.3 * warmth), style: style)
+                        .shadow(color: tint.glow.color.opacity(0.45 * warmth), radius: 4)
+                }
                 if t > 0, t < 1 {
-                    ThreadSegment(figure, from: t - 0.06, to: t, width: 1.6)
-                        .fill(tint.glow.color.opacity(0.7))
-                        .shadow(color: tint.glow.color.opacity(0.6), radius: 4)
+                    shape.trim(from: max(0, t - 0.12), to: t)
+                        .stroke(tint.glow.color.opacity(0.45), style: style)
+                        .shadow(color: tint.glow.color.opacity(0.45), radius: 3)
                 }
             }
         }
@@ -418,9 +417,11 @@ private enum Scene {
 
     /// The intro's pieces of each landscape, in the order they take turns, each with the part
     /// of the sheet it is cut from (and a stretch of ground where the piece stands on one).
-    static func motifs(_ group: TrackerGroup) -> [Frame] {
+    /// `grounded`: each stands on its own stretch of ground (off for the intro's backdrop, where
+    /// they float).
+    static func motifs(_ group: TrackerGroup, grounded: Bool = true) -> [Frame] {
         func standing(_ r: CGRect, _ draw: @escaping @Sendable (Pen, inout Path) -> Void) -> Frame {
-            (r, { p, path in ground(p, &path, r.minX, r.maxX); draw(p, &path) })
+            (r, { p, path in if grounded { ground(p, &path, r.minX, r.maxX) }; draw(p, &path) })
         }
         switch group {
         case .now:

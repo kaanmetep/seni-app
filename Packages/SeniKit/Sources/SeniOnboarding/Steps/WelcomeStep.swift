@@ -903,11 +903,13 @@ private struct WallCollage: View {
         "Ece Spor gününü işaretledi.",
         "Ece yola çıktı · eve 12 dk",
     ]
+    /// The small one beside the status: a league (Kaan 2026-12-09: the day counts are for the
+    /// lock screen; here, who's ahead).
     private static let numbers: [(label: String, value: String, unit: String)] = [
-        ("Birlikte", "412", "gün"),
-        ("Aranızda", "1.240", "km"),
-        ("Birlikte", "413", "gün"),
-        ("Ece bugün", "8.412", "adım"),
+        ("Tuvalet ligi", "5 · 3", "Ece önde"),
+        ("Bulaşık ligi", "4 · 6", "sen öndesin"),
+        ("Tuvalet ligi", "6 · 3", "Ece önde"),
+        ("Geç kalma", "2 · 1", "Ece önde"),
     ]
     /// Days until they meet, and how full the ring is.
     private static let countdown: [(days: String, fill: CGFloat)] = [
@@ -969,7 +971,7 @@ private struct WallCollage: View {
                 // here (Kaan: only the first version)
                 // one fixed size per value, chosen by its final length (it jumped while counting:
                 // minimumScaleFactor rescaled the text on every new width)
-                let valueFont = Typography.serif((n.value.count >= 5 ? 16.5 : 20) * k)
+                let valueFont = Typography.serif((n.value.count >= 6 ? 16.5 : 20) * k)
                 VStack(alignment: .leading, spacing: 0) {
                     RollText(n.label).font(.system(size: 9 * k, weight: .medium))
                         .modifier(Written(t: r.at(0, 0.35)))

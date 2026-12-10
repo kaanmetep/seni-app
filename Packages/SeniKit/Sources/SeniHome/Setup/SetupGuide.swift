@@ -679,8 +679,9 @@ private struct SetupSummary: View {
 
 // MARK: - Pieces
 
-/// Thin segments, one per step: lit in the tint only when that step really works (a skipped
-/// one stays dark), the current one brighter than the rest.
+/// Where you are, at a glance (Kaan 2026-12-10: "I'm on step 1 and can't tell"): one segment
+/// per step; the current one bright and a little thicker, the ones behind filled (pink if they
+/// work, plain if skipped), the ones ahead faint; "1 / 5" beside it.
 private struct ProgressRail: View {
     let lit: [Bool]
     let current: Int
@@ -689,17 +690,29 @@ private struct ProgressRail: View {
     private var count: Int { lit.count }
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(0..<max(count, 1), id: \.self) { i in
-                let lit = lit.indices.contains(i) && lit[i]
-                Capsule()
-                    .fill(lit ? tint.mark.color : (i == current ? Palette.ink.opacity(0.55) : Palette.ink.opacity(0.12)))
-                    .frame(height: 2.5)
-                    .shadow(color: lit ? tint.glow.color.opacity(0.8) : .clear, radius: 4)
+        HStack(spacing: 12) {
+            HStack(spacing: 5) {
+                ForEach(0..<max(count, 1), id: \.self) { i in
+                    let works = lit.indices.contains(i) && lit[i]
+                    let isCurrent = i == current
+                    Capsule()
+                        .fill(isCurrent ? Palette.ink
+                              : works ? tint.mark.color
+                              : i < current ? Palette.ink.opacity(0.35) : Palette.ink.opacity(0.12))
+                        .frame(height: isCurrent ? 4 : 2.5)
+                        .shadow(color: works && !isCurrent ? tint.glow.color.opacity(0.7) : .clear, radius: 4)
+                }
+            }
+            if current < count {
+                Text(verbatim: "\(current + 1) / \(count)")
+                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Palette.mute)
+                    .contentTransition(.numericText())
             }
         }
-        .animation(Motion.ease(0.6), value: current)
-        .animation(Motion.ease(0.6), value: lit)
+        .frame(height: 16)
+        .animation(Motion.ease(0.5), value: current)
+        .animation(Motion.ease(0.5), value: lit)
         .accessibilityElement()
         .accessibilityLabel(Text("Adım \(min(current + 1, count)) / \(count)"))
     }

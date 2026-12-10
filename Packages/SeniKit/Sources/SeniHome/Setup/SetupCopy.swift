@@ -19,8 +19,8 @@ struct SetupCopy {
     // MARK: Intro
 
     var introTitle: String {
-        if let other { return String(localized: "Telefonunu \(other) için hazırlayalım.") }
-        return String(localized: "Telefonunu hazırlayalım.")
+        // what the setup is for: everything updating by itself (Kaan 2026-12-10: not "for Ece")
+        return String(localized: "Her şey kendiliğinden işlesin.")
     }
 
     func introDetail(_ count: Int) -> String {

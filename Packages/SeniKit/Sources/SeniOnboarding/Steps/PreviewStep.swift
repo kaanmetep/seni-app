@@ -269,10 +269,16 @@ struct PreviewStep: View {
                     .frame(width: 338, height: 158)
                     .modifier(Arrive(shown: widgetsIn > 0))
             }
-            if let place = homePlace {
-                PersonWidget(place)
+            // where they are, and beside it who's ahead (Kaan 2026-12-09: a third, the leagues)
+            HStack(spacing: 22) {
+                if let place = homePlace {
+                    PersonWidget(place)
+                        .frame(width: 158, height: 158)
+                        .modifier(Arrive(shown: widgetsIn > (homeGoal == nil ? 0 : 1)))
+                }
+                LeagueWidget(title: homeLeagueTitle, them: 5, me: 3, otherName: otherName)
                     .frame(width: 158, height: 158)
-                    .modifier(Arrive(shown: widgetsIn > (homeGoal == nil ? 0 : 1)))
+                    .modifier(Arrive(shown: widgetsIn > (homeGoal == nil ? 1 : 2)))
             }
         }
         .frame(width: 338, alignment: .leading)
@@ -290,8 +296,16 @@ struct PreviewStep: View {
                    meta: String(localized: "4 saattir") + (sharesBattery ? " · %43" : ""))
     }
 
+    /// Their first league, or a gentle one if they picked none.
+    private var homeLeagueTitle: String {
+        guard let league = pickedTrackers.first(where: { $0.style == .versus }) else {
+            return String(localized: "Bulaşık")
+        }
+        return league.id == "poop" ? String(localized: "Tuvalet") : league.title
+    }
+
     /// Everything that arrives on the home screen, in order.
-    private var homeWidgets: [Int] { Array(0..<((homeGoal == nil ? 0 : 1) + (homePlace == nil ? 0 : 1))) }
+    private var homeWidgets: [Int] { Array(0..<((homeGoal == nil ? 0 : 1) + (homePlace == nil ? 0 : 1) + 1)) }
 
     /// iOS's lock screen, full (Kaan 2026-12-09: "more on the lock screen"): the padlock, the
     /// date with an inline widget, the big clock, a row of their widgets (their person and two
@@ -634,6 +648,59 @@ private struct GroupArtWidget: View {
 /// The wide goal widget: the goal, "bu hafta", the days of the week, and a row each for the
 /// two of them, the days done lit in the app's pink, with the count at the end. Today is
 /// Wednesday (the lock screen's date).
+/// A league at a glance: its name, the two scores side by side, who's ahead.
+private struct LeagueWidget: View {
+    let title: String
+    let them: Int
+    let me: Int
+    let otherName: String
+    @Environment(\.neonTint) private var tint
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "trophy.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(tint.mark.color)
+                Text(verbatim: title.uppercased(with: Locale(identifier: "tr")))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(0.8)
+                    .foregroundStyle(Palette.ink.opacity(0.6))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                score(them, otherName, lead: them > me)
+                Text(verbatim: "·")
+                    .font(Typography.serif(30))
+                    .foregroundStyle(Palette.ink.opacity(0.3))
+                    .frame(maxWidth: .infinity)
+                score(me, String(localized: "Sen"), lead: me > them)
+            }
+            Spacer(minLength: 0)
+            Text("\(them > me ? otherName : String(localized: "Sen")) önde")
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.mute)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(WidgetSurface(cornerRadius: 26))
+    }
+
+    private func score(_ n: Int, _ name: String, lead: Bool) -> some View {
+        VStack(spacing: 2) {
+            Text(verbatim: "\(n)")
+                .font(Typography.serif(42))
+                .foregroundStyle(Palette.ink.opacity(lead ? 1 : 0.55))
+            Text(verbatim: name)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Palette.ink.opacity(lead ? 0.8 : 0.45))
+                .lineLimit(1)
+        }
+        .frame(width: 48)
+    }
+}
+
 private struct WeekWidget: View {
     let title: String
     let me: [Bool]

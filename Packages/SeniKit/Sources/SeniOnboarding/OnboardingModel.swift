@@ -108,7 +108,7 @@ public final class OnboardingModel {
     #if DEBUG
     /// Dev builds open straight onto this screen on every launch (Kaan 2026-12-09: working on
     /// the preview). Set to nil to start from the welcome again; `-seniStep 0` overrides it.
-    static let devStart: OnboardingStep? = .preview
+    static let devStart: OnboardingStep? = nil
     #endif
 
     /// The light of the moment, in the chosen kind's color.

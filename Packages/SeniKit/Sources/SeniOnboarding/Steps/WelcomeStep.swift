@@ -747,10 +747,12 @@ private struct WallCollage: View {
         // row 1, clear of the island (Kaan: it touched the notch)
         Piece(kind: .medium, x: -58, y: -128, w: 186, r: 0, depth: 0.3),
         Piece(kind: .days, x: 109, y: -128, w: 84, r: 0, depth: 0.2),
-        // row 2; sharp, a little brighter: goals have to read at a glance (Kaan)
-        Piece(kind: .goal, x: -61, y: -2.8, w: 180, r: 0, depth: 0.1, lift: 1.2),
-        Piece(kind: .ring, x: 109, y: -16, w: 58, r: 0, depth: 0.15),
-        // row 3 is the seni icon, under the widgets (Kaan; WelcomeStep.iconAt)
+        // row 2; sharp, a little brighter: goals have to read at a glance (Kaan). Wide, the
+        // width of the row above (Kaan 2026-12-09: "the wide one is great, put it here too"),
+        // and as tall as before, so the icon keeps its air
+        Piece(kind: .goal, x: 0, y: -2.8, w: 302, r: 0, depth: 0.1, lift: 1.2),
+        // row 3: the seni icon on the left (WelcomeStep.iconAt), the countdown ring on the right
+        Piece(kind: .ring, x: 109, y: 104, w: 58, r: 0, depth: 0.15),
     ]
 
     /// How visible a piece is in full light: fades with distance from the sign, a little with depth.
@@ -987,7 +989,7 @@ private struct WallCollage: View {
         case .goal:
             let g = Self.pick(Self.goals, turn)
             // taller since the day letters came (Kaan: the days sat too close to the title)
-            Ghost(width: w, height: w * 0.68, radius: w * 0.12, toHeart: toHeart, glint: falloff,
+            Ghost(width: w, height: 122 * k, radius: 20.5 * k, toHeart: toHeart, glint: falloff,
                   presence: presence, reveal: reveal, timing: timing) { r in
                 // in reading order: the title, "bu hafta", then each row left to right, the
                 // days checked off one by one and its count running up with them

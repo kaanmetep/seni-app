@@ -97,15 +97,24 @@ struct PreviewStep: View {
         } aside: {
             EmptyView()
         } action: {
-            GoButton("Hadi kuralım", action: model.goNext)
-                .opacity(beat == .done ? 1 : 0)
-                .allowsHitTesting(beat == .done)
-                .animation(Motion.ease(0.8).delay(beat == .done && !playedBefore ? 0.8 : 0), value: beat)
+            ZStack(alignment: .trailing) {
+                // the lock screen told, they open the home screen themselves (Kaan 2026-12-09:
+                // "don't switch by yourself; a sweet button, and on tap show the home screen")
+                GoButton("Ana ekranını gör", action: openHome)
+                    .opacity(lockTold ? 1 : 0)
+                    .allowsHitTesting(lockTold)
+                    .animation(Motion.ease(lockTold ? 0.8 : 0.35).delay(lockTold ? 0.5 : 0), value: lockTold)
+                GoButton("Hadi kuralım", action: model.goNext)
+                    .opacity(beat == .done ? 1 : 0)
+                    .allowsHitTesting(beat == .done)
+                    .animation(Motion.ease(0.8).delay(beat == .done && !playedBefore ? 0.8 : 0), value: beat)
+            }
         }
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded {
-            guard beat > .asleep, beat < .done else { return }
-            finish()
+            // a tap while something is still arriving finishes it at once
+            if beat > .asleep, beat < .home, !lockTold { finishLock() }
+            else if beat == .home { finish() }
         })
         .task { await play() }
     }
@@ -130,10 +139,21 @@ struct PreviewStep: View {
             Haptics.tick()
             try? await Task.sleep(for: .seconds(0.9))
         }
-        try? await Task.sleep(for: .seconds(1.4))
-        // it unlocks by itself; the title turns once the unlock has settled, while the widgets
-        // come one after another
+        // and it waits for them: "Ana ekranını gör" (see `openHome`)
+    }
+
+    /// The whole lock screen is in: the button to the home screen is offered.
+    private var lockTold: Bool { beat == .note && notesIn >= notes.count }
+
+    /// "Ana ekranını gör": it unlocks; the title turns once the unlock has settled, while the
+    /// widgets come one after another.
+    private func openHome() {
+        Haptics.softBeat()
         guard step(to: .home) else { return }
+        Task { await fillHome() }
+    }
+
+    private func fillHome() async {
         try? await Task.sleep(for: .seconds(0.8))
         for i in 0..<homeWidgets.count {
             guard beat == .home, !Task.isCancelled else { return }
@@ -152,7 +172,16 @@ struct PreviewStep: View {
         return true
     }
 
-    /// A tap: straight to the end, everything in place.
+    /// A tap during the lock screen: all of it in place, the button offered.
+    private func finishLock() {
+        withAnimation(Motion.ease(0.8)) {
+            wake = 1
+            notesIn = 9
+            beat = .note
+        }
+    }
+
+    /// A tap during the home screen (or Reduce Motion): straight to the end.
     private func finish() {
         Haptics.tick()
         withAnimation(Motion.ease(0.8)) {
@@ -254,13 +283,11 @@ struct PreviewStep: View {
     /// Their first goal, if they picked one.
     private var homeGoal: Tracker? { pickedTrackers.first { $0.style == .goal } }
 
-    /// Where they are (if they share their place; otherwise what they share of how they are).
+    /// Where they are, always (Kaan 2026-12-09: the corner was empty when "Konum" wasn't
+    /// picked; it's the one thing everyone wants to see).
     private var homePlace: StatusTile? {
-        if live.contains(.place) {
-            return StatusTile(name: otherName, icon: .home, status: String(localized: "Evde"),
-                              meta: String(localized: "4 saattir") + (sharesBattery ? " · %43" : ""))
-        }
-        return showsPair ? otherTile : nil
+        StatusTile(name: otherName, icon: .home, status: String(localized: "Evde"),
+                   meta: String(localized: "4 saattir") + (sharesBattery ? " · %43" : ""))
     }
 
     /// Everything that arrives on the home screen, in order.

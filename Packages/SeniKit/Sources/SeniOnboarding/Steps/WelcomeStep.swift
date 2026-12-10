@@ -677,8 +677,15 @@ private struct WallCollage: View {
     static let goalDays = (base: 0.95, step: 0.1)
     /// The pen lifts from one and goes to the next.
     static let revealRest = 0.15
+    /// v14 (Kaan 2026-12-09: drawing them took too long, "pick an entrance that fits here"):
+    /// no more drawing. Each widget surfaces the way a screen's content comes into focus: out
+    /// of a soft blur, a hair small and low, settling into place on a gentle spring, a soft
+    /// tick as it lands. Still one by one, in reading order, but overlapping a little, so the
+    /// four read as one breath. (The drawn version: scratchpad WelcomeStep.v13-drawn.swift.)
+    static let arriveEvery = 0.3
+    static let arriveSettle = 0.85
     static var revealTotal: Double {
-        revealOrder.map { revealDurations[$0] }.reduce(0, +) + revealRest * Double(revealOrder.count - 1)
+        arriveEvery * Double(revealOrder.count - 1) + arriveSettle
     }
     /// Which piece turns next: spread around the heart, never two neighbours in a row.
     private static let turnOrder = [1, 2, 0, 3]
@@ -721,13 +728,16 @@ private struct WallCollage: View {
     @State private var turns = Array(repeating: WallCollage.frozenTurn ?? 0, count: WallCollage.pieces.count)
     /// Each widget's entrance, 0 (dark) … 1 (on); animated linearly, eased inside `Reveal`.
     @State private var reveal: [Double]
+    /// Each widget has surfaced (see `arriveEvery`).
+    @State private var shown: [Bool]
 
 
     init(light: Double, compact: Bool, appearAt: Double?, turnAt: Double,
          onDone: (() -> Void)? = nil) {
         self.light = light; self.compact = compact; self.appearAt = appearAt; self.turnAt = turnAt
         self.onDone = onDone
-        _reveal = State(initialValue: Array(repeating: appearAt == nil ? 1 : 0, count: Self.pieces.count))
+        _reveal = State(initialValue: Array(repeating: 1, count: Self.pieces.count))
+        _shown = State(initialValue: Array(repeating: appearAt == nil, count: Self.pieces.count))
     }
 
     /// DEBUG: `-seniCardTurn N` opens every card on its Nth content and stops the turning, to
@@ -753,12 +763,15 @@ private struct WallCollage: View {
                 let toHeart = CGVector(dx: -dx, dy: -dy)
                 piece(p, turn: turns[i], k: k, toHeart: toHeart, falloff: falloff,
                       presence: Self.presence(p, falloff: falloff),
-                      reveal: reduceMotion ? 1 : reveal[i],
+                      reveal: reveal[i],
                       timing: (Self.revealDurations[i], Self.penTimes[i]))
                     .rotationEffect(.degrees(p.r))
                     .blur(radius: p.depth > 0.7 ? 1.6 * p.depth : 0)
-                    // Reduce Motion: no light running round, a plain fade
-                    .opacity(reduceMotion ? reveal[i] * light : light)
+                    // surfacing: out of a soft blur, a hair small and low (Reduce Motion: a fade)
+                    .scaleEffect(shown[i] || reduceMotion ? 1 : 0.92)
+                    .offset(y: shown[i] || reduceMotion ? 0 : 12 * k)
+                    .blur(radius: shown[i] || reduceMotion ? 0 : 9)
+                    .opacity((shown[i] ? 1 : 0) * light)
                     .position(x: c.x + dx, y: c.y + dy)
                     .parallax(-1 - 5 * p.depth)
             }
@@ -775,24 +788,13 @@ private struct WallCollage: View {
         try? await Task.sleep(for: .seconds(appearAt))
         for (n, i) in Self.revealOrder.enumerated() {
             guard !Task.isCancelled else { return }
-            let duration = Self.revealDurations[i]
-            if Self.frozenTurn == nil, !reduceMotion {
-                var quiet = Transaction()
-                quiet.disablesAnimations = true
-                withTransaction(quiet) { turns[i] = Self.revealEndsOn[i] }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.6) : .spring(response: 0.75, dampingFraction: 0.88)) {
+                shown[i] = true
             }
-            withAnimation(reduceMotion ? .easeOut(duration: 0.7) : .linear(duration: duration)) {
-                reveal[i] = 1
-            }
-            // a child task: it stops with the opening (a skip leaves no stray ticks)
-            async let felt: Void = reduceMotion ? () : feel(i, duration: duration)
-            try? await Task.sleep(for: .seconds(reduceMotion ? 0.7 : duration))
-            await felt
-            if Task.isCancelled { return }
-            if n < Self.revealOrder.count - 1 {
-                try? await Task.sleep(for: .seconds(Self.revealRest))
-            }
+            if !reduceMotion { Haptics.tick() }
+            try? await Task.sleep(for: .seconds(n < Self.revealOrder.count - 1 ? Self.arriveEvery : Self.arriveSettle))
         }
+        guard !Task.isCancelled else { return }
         onDone?()
     }
 

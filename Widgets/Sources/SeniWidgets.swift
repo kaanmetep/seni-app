@@ -622,7 +622,7 @@ struct NowWidgetIntent: GroupWidgetIntent {
 }
 
 struct NumbersWidgetIntent: GroupWidgetIntent {
-    static let title: LocalizedStringResource = "Sayılar"
+    static let title: LocalizedStringResource = "Sayaçlar"
     static let description = IntentDescription("Boş bırak: hepsi sırayla. Ya da tek birini seç.")
     static var group: TrackerGroup { .numbers }
     @Parameter(title: "Göster", optionsProvider: NumbersOptions()) var item: String?
@@ -801,7 +801,7 @@ struct NumbersGroupWidget: Widget {
         AppIntentConfiguration(kind: "numbers", intent: NumbersWidgetIntent.self, provider: GroupProvider<NumbersWidgetIntent>()) { entry in
             GroupWidgetView(entry: entry, group: .numbers)
         }
-        .configurationDisplayName("Sayılar")
+        .configurationDisplayName("Sayaçlar")
         .description("Gün, kavuşma, km, adım: sırayla. Düzenle: tek birini seç.")
         .supportedFamilies([.systemSmall, .accessoryCircular])
     }

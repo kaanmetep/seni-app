@@ -25,10 +25,6 @@ struct GroupsStep: View {
     /// "Başlayalım" pressed: everything but the first name folds up into it, before it moves
     /// (Kaan 2026-12-09: the words sinking out of focus while the name slid up over them).
     @State private var folded = false
-    /// Going to the next (or previous) slide: this one gathers itself up and leaves first,
-    /// bottom to top, and only then the next one writes itself in (Kaan 2026-12-09: the old
-    /// slide crossfading under the new one left a ghost of its words).
-    @State private var leaving = false
     /// "Geç" is on offer: from a moment after the page arrives until the last name comes
     /// (Kaan 2026-12-09: moved here from the first screen).
     @State private var skipOffered = false
@@ -62,11 +58,13 @@ struct GroupsStep: View {
 
     /// "Başlayalım" is running: the others leave one after another instead of all at once.
     @State private var departing = false
+    /// Moved on from the first slide at least once: the next slides' choices come sooner.
+    @State private var switched = false
 
     private func departure(_ order: Int) -> AnyTransition {
         .asymmetric(insertion: .opacity,
-                    removal: AnyTransition.modifier(active: Depart(amount: 1), identity: Depart(amount: 0))
-                        .animation(Motion.ease(1.1).delay(departing ? 0.12 * Double(order) : 0)))
+                    removal: AnyTransition.modifier(active: RollOut(amount: 1), identity: RollOut(amount: 0))
+                        .animation(departing ? Motion.ease(1.1).delay(0.12 * Double(order)) : Motion.ease(0.6)))
     }
 
     var body: some View {
@@ -91,43 +89,43 @@ struct GroupsStep: View {
                                            rows: group.rawValue - active.rawValue))
                             .animation(Motion.ease(0.75).delay(folded ? 0.09 * Double(abs(group.rawValue - active.rawValue)) : 0),
                                        value: folded)
-                            .modifier(Leave(amount: leaving && choosing ? 1 : 0))
-                            .animation(Motion.ease(0.6).delay(leaving ? 0.22 : 0), value: leaving)
                             .transition(departure(group.rawValue))
                     }
-                    if choosing && group == active {
-                        PhraseReveal(String(localized: "Takip etmek istediklerini seç."), start: 0.95, step: 1,
-                                     font: Typography.body, color: Palette.mute, wordSpacing: 4)
-                            .padding(.top, 10)
-                            .modifier(Leave(amount: leaving ? 1 : 0))
-                            .animation(Motion.ease(0.6).delay(leaving ? 0.11 : 0), value: leaving)
-                            .id("hint-\(group.rawValue)")
-                            .transition(.opacity)
-                        // nothing here is a commitment: said right where the choosing happens
-                        Text("Sonra hep değiştirebilirsin.")
-                            .font(Typography.small)
-                            .foregroundStyle(Palette.faint)
-                            .padding(.top, 4)
-                            .rise(0, base: 1.9)
-                            .modifier(Leave(amount: leaving ? 1 : 0))
-                            .animation(Motion.ease(0.6).delay(leaving ? 0.11 : 0), value: leaving)
-                            .id("later-\(group.rawValue)")
-                            .transition(.opacity)
+                }
+                if choosing {
+                    // the same for every slide, so it stays put while the slides change
+                    PhraseReveal(String(localized: "Takip etmek istediklerini seç."), start: 0.95, step: 1,
+                                 font: Typography.body, color: Palette.mute, wordSpacing: 4)
+                        .padding(.top, 10)
+                        .transition(.opacity)
+                    // nothing here is a commitment: said right where the choosing happens
+                    Text("Sonra hep değiştirebilirsin.")
+                        .font(Typography.small)
+                        .foregroundStyle(Palette.faint)
+                        .padding(.top, 4)
+                        .rise(0, base: 1.9)
+                        .transition(.opacity)
+                    // one place for the choices: the old ones lift away while the new ones rise
+                    // into the same spot (stacked, they used to sit one under the other)
+                    ZStack(alignment: .top) {
                         Group {
-                            if group == .now { livePicker } else { picker(group) }
+                            if active == .now { livePicker } else { picker(active) }
                         }
                         .background {
                             // a quiet line landscape behind the choices, out to the screen's edges
-                            GroupDecor(group: group,
-                                       chosen: group == .now ? Set(model.draft.chosenLive.map(\.rawValue))
-                                                             : model.draft.trackerIDs)
+                            GroupDecor(group: active,
+                                       chosen: active == .now ? Set(model.draft.chosenLive.map(\.rawValue))
+                                                              : model.draft.trackerIDs)
                                 .padding(.horizontal, -28)
                         }
-                        .modifier(Leave(amount: leaving ? 1 : 0))
-                        .animation(Motion.ease(0.6), value: leaving)
-                        .id(group)
-                        .transition(.opacity)
+                        .id(active)
+                        .transition(.asymmetric(
+                            insertion: .opacity,
+                            removal: AnyTransition.modifier(active: RollOut(amount: 1, keepsRoom: true),
+                                                            identity: RollOut(amount: 0, keepsRoom: true))
+                                .animation(Motion.ease(0.5))))
                     }
+                    .frame(maxHeight: .infinity, alignment: .top)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: choosing ? .top : .center)
@@ -255,7 +253,7 @@ struct GroupsStep: View {
                     .transition(.opacity.animation(Motion.ease(0.6).delay(0.9)))
             }
             GroupWord(text: group.name, size: size(group), lit: swelled && group == active,
-                      delay: instant ? nil : (choosing ? 0.3 : Self.nameDelay(group)))
+                      delay: instant ? nil : (choosing ? (switched ? 0.15 : 0.3) : Self.nameDelay(group)))
             }
             if !choosing {
                 // the line under the name comes in its two halves: the first, then the second
@@ -290,7 +288,7 @@ struct GroupsStep: View {
         return ScrollView(showsIndicators: false) {
             LazyVGrid(columns: columns, spacing: 0) {
                 ForEach(Array(options.enumerated()), id: \.element.id) { index, tracker in
-                    cell(tracker, index: index).rise(index, base: 1.15)
+                    cell(tracker, index: index).rise(index, base: switched ? 0.4 : 1.15)
                 }
             }
             .padding(.top, 18)
@@ -349,7 +347,7 @@ struct GroupsStep: View {
             VStack(spacing: 0) {
                 LazyVGrid(columns: columns, spacing: 0) {
                     ForEach(Array(LiveShare.allCases.enumerated()), id: \.element) { index, share in
-                        liveCell(share, index: index).rise(index, base: 1.15)
+                        liveCell(share, index: index).rise(index, base: switched ? 0.4 : 1.15)
                     }
                 }
             }
@@ -473,20 +471,11 @@ struct GroupsStep: View {
     }
 
     private func open(_ group: TrackerGroup) {
-        guard !leaving else { return }
-        Task {
-            leaving = true
-            try? await Task.sleep(for: .seconds(0.85))
-            // the next slide arrives on its own entrances (its name writes itself in, then the
-            // hint, then the choices), into an empty page
-            var quiet = Transaction()
-            quiet.disablesAnimations = true
-            withTransaction(quiet) {
-                model.activeGroup = group
-                leaving = false
-            }
-            Haptics.softBeat()
-        }
+        // the slide rolls on: the old name lifts away and fades in place while the new one writes
+        // itself in where it was, and the choices under it change the same way
+        switched = true
+        withAnimation(Motion.ease(0.6)) { model.activeGroup = group }
+        Haptics.softBeat()
     }
 
     private func done() {
@@ -508,6 +497,7 @@ struct GroupsStep: View {
             instant = true
             introDone = true
             folded = false
+            switched = false
             withAnimation(Motion.ease(0.8)) {
                 choosing = false
                 swelled = false
@@ -522,7 +512,7 @@ private extension TrackerGroup {
     var name: String {
         switch self {
         case .now: String(localized: "Şu an.")
-        case .numbers: String(localized: "Sayılar.")
+        case .numbers: String(localized: "Sayaçlar.")
         case .goals: String(localized: "Hedefler.")
         case .leagues: String(localized: "Ligler.")
         }
@@ -609,25 +599,18 @@ private struct GroupWord: View {
     }
 }
 
-/// Leaving the intro: fades, sinks a little and goes out of focus.
-private struct Depart: ViewModifier {
+/// A name (or the choices) leaving: lifts away, softening and fading.
+private struct RollOut: ViewModifier {
     let amount: Double
+    /// Keeps its room (in a slot of its own); otherwise it gives its room up at once, so what
+    /// comes next takes its place while it is still fading there.
+    var keepsRoom = false
     func body(content: Content) -> some View {
         content
             .opacity(1 - amount)
-    }
-}
-
-/// A slide leaving: drawn up a little, softening and fading (the same gathering motion as the
-/// intro's fold).
-private struct Leave: ViewModifier {
-    let amount: Double
-    func body(content: Content) -> some View {
-        content
-            .opacity(1 - amount)
-            .blur(radius: 3 * amount)
-            .scaleEffect(1 - 0.04 * amount, anchor: .topLeading)
-            .offset(y: -18 * amount)
+            .blur(radius: 5 * amount)
+            .offset(y: -28 * amount)
+            .frame(height: keepsRoom || amount == 0 ? nil : 0, alignment: .top)
     }
 }
 

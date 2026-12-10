@@ -7,7 +7,7 @@ import SwiftUI
 /// Home: as calm as it gets. Four long, low cards, one per group (HomeGroups.swift).
 ///   names + today                                   [settings]
 ///   ┌ Şu an.     Ece yolda · 12 dk'dır             [house] ┐
-///   ┌ Sayılar.   411 gündür birlikte                [calendar] ┐
+///   ┌ Sayaçlar.   411 gündür birlikte                [calendar] ┐
 ///   ┌ Hedefler.  Spor günleri · Sen 3/7            [sunrise] ┐
 ///   ┌ Ligler.    Tuvalet ligi · 3 – 5               [podium] ┐
 /// A card opens its group as a sheet with the tiles that used to crowd home.

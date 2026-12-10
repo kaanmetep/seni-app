@@ -11,7 +11,7 @@ import SwiftUI
 ///   0  hold an empty spot: a ring fills round the finger, the apps start to jiggle
 ///   1  tap "Düzenle" top left, then "Widget Ekle" in its menu
 ///   2  the gallery comes up: tap the search field, "seni" types itself, tap the seni row
-///   3  one widget per group: swipe from "Şu an" to "Sayılar", tap "Widget Ekle"
+///   3  one widget per group: swipe from "Şu an" to "Sayaçlar", tap "Widget Ekle"
 ///   4  it lands, turning through its numbers; hold it › "Widget'ı Düzenle" › pick one: pinned
 ///   5  the result; a breath, then it plays again
 ///
@@ -36,7 +36,7 @@ struct WidgetHowTo: View {
     @State private var row = false
     @State private var preview = false
     @State private var placed = false
-    /// The gallery page: 0 = Şu an, 1 = Sayılar.
+    /// The gallery page: 0 = Şu an, 1 = Sayaçlar.
     @State private var page = 0
     @State private var widgetMenu = false
     @State private var config = false
@@ -133,7 +133,7 @@ struct WidgetHowTo: View {
             withAnimation(Motion.ease(0.4)) { row = true }
             guard await wait(0.5), await move(to: CGPoint(x: 150, y: 364), 0.6), await tap() else { return }
 
-            // 3: a widget per group: swipe Şu an › Sayılar, "Widget Ekle"
+            // 3: a widget per group: swipe Şu an › Sayaçlar, "Widget Ekle"
             withAnimation(Motion.ease(0.5)) { stage = 3; row = false; preview = true }
             guard await wait(0.9), await move(to: CGPoint(x: 300, y: 400), 0.6) else { return }
             withAnimation(.easeOut(duration: 0.1)) { pressing = true }
@@ -311,7 +311,7 @@ struct WidgetHowTo: View {
                     // one page per group, as the real gallery shows them
                     HStack(spacing: 0) {
                         galleryPage(String(localized: "Şu an")) { widget(height: 128).padding(.horizontal, 30) }
-                        galleryPage(String(localized: "Sayılar")) { NumbersMini(pinned: false, glow: false) }
+                        galleryPage(String(localized: "Sayaçlar")) { NumbersMini(pinned: false, glow: false) }
                     }
                     .frame(width: 393, alignment: .leading)
                     .offset(x: -393 * CGFloat(page))
@@ -397,7 +397,7 @@ struct WidgetHowTo: View {
     }
 }
 
-/// The Sayılar group's small widget: its numbers one after another, with dots; pinned, just
+/// The Sayaçlar group's small widget: its numbers one after another, with dots; pinned, just
 /// the countdown.
 private struct NumbersMini: View {
     let pinned: Bool

@@ -7,7 +7,7 @@ import SwiftUI
 // Home, one topic at a time (Kaan 2026-12-08). Asked for each topic's real data with its
 // buttons on home; the first try put all four on one scroll and it read as a dashboard ("I
 // can't breathe"): seven big numbers and five buttons competing. The answer is not less data
-// but one thing in view at a time: four words on top (Şu an · Sayılar · Hedefler · Ligler), a
+// but one thing in view at a time: four words on top (Şu an · Sayaçlar · Hedefler · Ligler), a
 // page per topic underneath, swiped or tapped. Each page has room to show its data large and
 // calm with the one action it needs beside it, and the eye only ever has one place to land.
 
@@ -97,7 +97,7 @@ struct NowPage: View {
     }
 }
 
-// MARK: - Sayılar.
+// MARK: - Sayaçlar.
 
 struct NumbersPage: View {
     let snapshot: CornerSnapshot

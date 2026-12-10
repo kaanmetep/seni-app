@@ -357,7 +357,7 @@ private enum Scene {
         path.line(p, (214, 186), (220, 200))
     }
 
-    // Sayılar.
+    // Sayaçlar.
 
     static func calendar(_ p: Pen, _ path: inout Path) {
         path.addRoundedRect(in: CGRect(origin: p(36, 112), size: CGSize(width: 86 * p.scale, height: 84 * p.scale)),

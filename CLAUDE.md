@@ -65,7 +65,7 @@ Packages/SeniKit/                Everything else, as a local Swift package with 
     JoinFlow.swift               "Davet kodum var": key → "Kaan seni bekliyor." → name → Apple → joined.
     AppleSignIn.swift            Sign in with Apple button + nonce; DEBUG `-seniTestUser email pw` uses a test account.
   Sources/SeniHome/              Everything after onboarding (no "köşe" in the UI; code still says corner).
-    HomeView.swift               Home = header → 4 long low GroupCards (Şu an./Sayılar./Hedefler./Ligler.) → HomeHeart.
+    HomeView.swift               Home = header → 4 long low GroupCards (Şu an./Sayaçlar./Hedefler./Ligler.) → HomeHeart.
                                  Card opens GroupDetailSheet (the old bento tiles live there). Owns sheets + ArrivalView cover.
     HomeGroups.swift             GroupCard, GroupSummary (card lines), GroupDetailSheet. (No özledim/heart: removed 2026-12-08; nudges table/RPC still on the server, unused.)
     ArrivalView.swift            "Ece geldi." full screen when a new member appears in the snapshot (CornerModel.arrived).

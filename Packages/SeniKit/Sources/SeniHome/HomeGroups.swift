@@ -4,7 +4,7 @@ import SeniCore
 import SeniDesign
 import SwiftUI
 
-// Home is four long, low cards, one per group the onboarding introduced (Şu an. · Sayılar. ·
+// Home is four long, low cards, one per group the onboarding introduced (Şu an. · Sayaçlar. ·
 // Hedefler. · Ligler.): the name, one or two live lines, and the group's own line drawing.
 // A card opens its group: the tiles that used to crowd home live there now.
 
@@ -12,7 +12,7 @@ extension TrackerGroup {
     var homeTitle: String {
         switch self {
         case .now: String(localized: "Şu an.")
-        case .numbers: String(localized: "Sayılar.")
+        case .numbers: String(localized: "Sayaçlar.")
         case .goals: String(localized: "Hedefler.")
         case .leagues: String(localized: "Ligler.")
         }

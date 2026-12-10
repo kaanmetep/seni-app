@@ -16,7 +16,7 @@ import SwiftUI
 /// screen. Plain, and plainly a skip (Kaan 2026-12-09: a soft dissolve into a screen that
 /// settled in by itself was too much; a dip to dark was too quick). Fast-forward to the end:
 /// the finished screen, whole and still (heart lit, widgets lit, words in place), is laid over
-/// the opening in one slow, even crossfade. What is already there stays where it is; what had
+/// the opening in one slow, even crossfade (1.5 s; Kaan: a touch slower than 1.1). What is already there stays where it is; what had
 /// not come yet appears in place, all at once. One tick.
 struct WelcomeScreen: View {
     let model: OnboardingModel
@@ -27,13 +27,13 @@ struct WelcomeScreen: View {
         ZStack {
             WelcomeStep(model: model, onSkip: skip, finished: skipped)
                 .id(take)
-                .transition(.opacity.animation(.easeInOut(duration: 1.1)))
+                .transition(.opacity.animation(.easeInOut(duration: 1.5)))
         }
     }
 
     private func skip() {
         Haptics.tick()
-        withAnimation(.easeInOut(duration: 1.1)) {
+        withAnimation(.easeInOut(duration: 1.5)) {
             skipped = true
             take += 1
         }

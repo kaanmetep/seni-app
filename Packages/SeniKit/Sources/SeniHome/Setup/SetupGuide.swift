@@ -465,7 +465,7 @@ private struct StepPage: View {
             Button {
                 if step == .home, problem == nil { Task { await model.notHome() } } else { model.skip() }
             } label: {
-                Text(verbatim: copy.secondary(step))
+                Text(verbatim: model.fixing == nil ? copy.secondary(step) : String(localized: "Listeye dön"))
                     .font(.system(size: 14.5))
                     .foregroundStyle(Palette.mute)
                     .frame(maxWidth: .infinity)
@@ -626,7 +626,7 @@ private struct SetupSummary: View {
                     .foregroundStyle(tint.core.color)
                     .shadow(color: tint.glow.color, radius: 5)
             } else if let firstOpen {
-                pill(String(localized: "Aç")) { model.open(firstOpen) }
+                pill(String(localized: "Aç")) { model.open(firstOpen, along: item.steps) }
             }
         }
         .padding(.horizontal, 14)
@@ -673,14 +673,13 @@ private struct ProgressRail: View {
         HStack(spacing: 12) {
             HStack(spacing: 5) {
                 ForEach(0..<max(count, 1), id: \.self) { i in
-                    let works = lit.indices.contains(i) && lit[i]
                     let isCurrent = i == current
+                    // every step behind is tint, done or skipped (Kaan 2026-12-10)
+                    let behind = i < current
                     Capsule()
-                        .fill(isCurrent ? Palette.ink
-                              : works ? tint.mark.color
-                              : i < current ? Palette.ink.opacity(0.35) : Palette.ink.opacity(0.12))
+                        .fill(isCurrent ? Palette.ink : behind ? tint.mark.color : Palette.ink.opacity(0.12))
                         .frame(height: isCurrent ? 4 : 2.5)
-                        .shadow(color: works && !isCurrent ? tint.glow.color.opacity(0.7) : .clear, radius: 4)
+                        .shadow(color: behind ? tint.glow.color.opacity(0.7) : .clear, radius: 4)
                 }
             }
             if current < count {

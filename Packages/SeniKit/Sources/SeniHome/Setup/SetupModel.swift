@@ -45,6 +45,9 @@ public final class SetupModel {
 
     public private(set) var facts = SetupFacts()
     public private(set) var index = 0
+    /// Opened from the summary ("Aç" / "Düzelt"): only these steps, then straight back to the
+    /// summary, no walking through the rest again (Kaan 2026-12-10). nil = the normal walk.
+    public private(set) var fixing: Set<SetupStep>?
     public private(set) var phase: Phase = .idle
     public private(set) var finished = false
     /// Shows the "Takıldın mı?" support row on the current step.
@@ -161,6 +164,22 @@ public final class SetupModel {
 
     public func next() {
         guard !finished else { return }
+        if let fixing {
+            // only the rest of what was opened from the summary, then back to it
+            if let i = steps.indices.first(where: { $0 > index && fixing.contains(steps[$0])
+                && SetupDiagnosis.isRelevant(steps[$0], facts) && !SetupDiagnosis.isDone(steps[$0], facts) }) {
+                index = i
+                phase = .idle
+                looksStuck = false
+                stepStarted = Date()
+                armStuckTimer()
+            } else {
+                self.fixing = nil
+                finish()
+            }
+            Haptics.softBeat()
+            return
+        }
         index += 1
         phase = .idle
         looksStuck = false
@@ -178,8 +197,9 @@ public final class SetupModel {
     }
 
     /// Jumps back to one step (from the summary's "Düzelt").
-    public func open(_ step: SetupStep) {
+    public func open(_ step: SetupStep, along: [SetupStep] = []) {
         guard let i = steps.firstIndex(of: step) else { return }
+        fixing = Set(along).union([step])
         skipped.remove(step)
         finished = false
         index = i

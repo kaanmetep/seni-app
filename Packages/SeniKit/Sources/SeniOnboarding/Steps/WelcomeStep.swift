@@ -267,8 +267,9 @@ struct WelcomeStep: View {
         })
         .task {
             guard isOpening, onSkip != nil else { return }
-            // the first widget surfaces, its writing starts `writeAfter` later, then a second
-            let open = Opening.widgets + WallCollage.writeAfter + 1.0
+            // from the moment the heart becomes the app icon (Kaan 2026-12-09: no need to wait
+            // for the first widget): its glass tile is forming by then
+            let open = Opening.dock + Opening.dockDuration * 0.6
             try? await Task.sleep(for: .seconds(open))
             guard !Task.isCancelled else { return }
             skippable = true

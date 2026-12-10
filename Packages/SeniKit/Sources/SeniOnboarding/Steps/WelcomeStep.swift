@@ -724,9 +724,9 @@ private struct WallCollage: View {
     /// v15 (Kaan: too quick, no order of focus): strictly one at a time. Each settles fully
     /// before the next begins, so the eye has one place to be.
     /// v18: each switches on over `switchOn` s; the next waits until it has settled.
-    static let switchOn = 1.1
-    static let arriveEvery = 1.2
-    static let arriveSettle = 1.1
+    static let switchOn = 1.0
+    static let arriveEvery = 0.9
+    static let arriveSettle = 1.0
     static var revealTotal: Double {
         revealOrder.reduce(0) { sum, i in
             sum + (written.contains(i) ? writeAfter + revealDurations[i] + revealRest : arriveEvery)
@@ -840,11 +840,6 @@ private struct WallCollage: View {
             withAnimation(reduceMotion ? .easeOut(duration: 0.6) : nil) { shown[i] = true }
             if !reduceMotion {
                 withAnimation(.linear(duration: Self.switchOn)) { lit[i] = 1 }
-                // a soft tick as it catches (see `SwitchOn`)
-                Task {
-                    try? await Task.sleep(for: .seconds(Self.switchOn * 0.33))
-                    Haptics.tick()
-                }
             }
             if Self.written.contains(i) {
                 // then its contents, written in reading order
@@ -1269,35 +1264,24 @@ private struct CrackleRenderer: TextRenderer {
     }
 }
 
-/// A widget on the phone switching on, in the sign's language (Kaan 2026-12-09: no writing;
-/// "an entrance that fits right here"): out of the dark it comes up most of the way, catches
-/// once the way a neon tube does (a soft dip, not a flicker), and comes on fully, settling from
-/// a hair small; a breath of the sign's pink round it as it catches, cooling as it settles.
-/// One at a time, in order (see `WallCollage.revealOrder`).
+/// A widget on the phone arriving: a quiet fade as it rises a few points into place. One at a
+/// time, in order (see `WallCollage.revealOrder`). The neon catch before it was rejected.
 private struct SwitchOn: ViewModifier, Animatable {
     var p: Double
     var animatableData: Double { get { p } set { p = newValue } }
-    @Environment(\.neonTint) private var tint
 
     private static func s(_ a: Double, _ b: Double, _ x: Double) -> Double {
         let t = min(max((x - a) / (b - a), 0), 1)
         return t * t * (3 - 2 * t)
     }
 
-    private static func bump(_ x: Double, at: Double, width: Double) -> Double {
-        let d = (x - at) / width
-        return exp(-d * d)
-    }
-
     func body(content: Content) -> some View {
-        let light = p >= 1 ? 1 : max(0, min(1, 0.7 * Self.s(0, 0.22, p)
-                                                - 0.38 * Self.bump(p, at: 0.3, width: 0.05)
-                                                + 0.3 * Self.s(0.34, 0.72, p)))
-        let glow = p >= 1 ? 0 : Self.s(0.05, 0.3, p) * (1 - Self.s(0.42, 1, p))
+        // v19 (Kaan 2026-12-09: the neon catch read as a PowerPoint effect; "elegant, simple"):
+        // only a quiet fade while it rises a few points into place, on a long ease-out.
+        let e = 1 - pow(1 - p, 3)
         content
-            .shadow(color: tint.glow.color.opacity(0.55 * glow), radius: 16)
-            .scaleEffect(0.965 + 0.035 * Self.s(0, 0.75, p))
-            .opacity(light)
+            .offset(y: 10 * (1 - e))
+            .opacity(Self.s(0, 0.8, p))
     }
 }
 

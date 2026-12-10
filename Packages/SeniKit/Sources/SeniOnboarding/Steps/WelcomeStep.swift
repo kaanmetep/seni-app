@@ -83,7 +83,8 @@ struct WelcomeStep: View {
         static var wordOn: Double { titleEnd + 0.95 }
         /// The rest waits until the word has lit (Kaan: they came almost together).
         static var subtitle: Double { wordOn + Crackle.settled + 0.6 }
-        static var bottom: Double { subtitle + 0.55 }
+        /// The buttons come with the subtitle, as one (Kaan 2026-12-09).
+        static var bottom: Double { subtitle }
     }
 
     /// One change every this many seconds: the title first, the wall half a period later, so two
@@ -111,7 +112,8 @@ struct WelcomeStep: View {
     /// second row, under the top widgets), its size, and how much of it the heart fills (as in
     /// the real app icon).
     static var iconSize: CGFloat { 57 * (isCompact ? 0.8 : 1) }
-    static var iconAt: CGVector { CGVector(dx: -123 * (isCompact ? 0.8 : 1), dy: 98 * (isCompact ? 0.8 : 1)) }
+    /// A little air between the goals and the icon (Kaan 2026-12-09: it sat tight under them).
+    static var iconAt: CGVector { CGVector(dx: -123 * (isCompact ? 0.8 : 1), dy: 110 * (isCompact ? 0.8 : 1)) }
     /// The sign's scale at the icon: the heart (30% of the mark's width) fills 56% of the icon.
     private static var iconScale: CGFloat { iconSize * 0.56 / (0.302 * markWidth) }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -199,7 +201,7 @@ struct WelcomeStep: View {
             Group {
                 if wordsReady {
                     TextAction("Davet kodum ya da hesabım var") { isReturningPending = true }
-                        .rise(5, base: after(Opening.bottom, else: 0.2), wordsEntrance)
+                        .rise(0, base: after(Opening.bottom, else: 0.25), wordsEntrance)
                 } else {
                     TextAction("Davet kodum ya da hesabım var") {}.hidden()
                 }
@@ -208,7 +210,7 @@ struct WelcomeStep: View {
             ZStack {
                 if wordsReady {
                     GoButton(action: model.goNext)
-                        .rise(6, base: after(Opening.bottom, else: 0.2), wordsEntrance)
+                        .rise(0, base: after(Opening.bottom, else: 0.25), wordsEntrance)
                 } else {
                     GoButton {}.hidden()
                 }
@@ -594,7 +596,12 @@ private struct WallCollage: View {
     /// moving point on screen at a time, so the eye simply follows it.
     /// Reading order (top left, top right, the ring), the goals last: the main feature gets the
     /// final beat. They start only after the heart has landed on its icon.
-    private static let revealOrder = [0, 1, 3, 2]
+    /// v16 (Kaan 2026-12-09): the status card, then the goals right under it, each surfacing and
+    /// then its contents written in slowly; then the two counters ("Birlikte", "Kavuşmaya")
+    /// simply surface.
+    private static let revealOrder = [0, 2, 1, 3]
+    /// The cards whose contents are written in (the rest surface already filled).
+    private static let written: Set<Int> = [0, 2]
     /// One at a time (Kaan): the next starts only once the last has settled, after a hair of rest.
     /// v4 (Kaan: "too quick, careless"): a rhythm instead of one speed. The first is drawn
     /// slowest (it teaches the eye what is happening), the two small ones quicker, the goals
@@ -608,8 +615,11 @@ private struct WallCollage: View {
     /// Per piece index (medium, days, goal, ring): the pen's time round the edge, and the whole.
     /// v10 (Kaan: too long a wait): tighter, and only the status card plays its trick; the
     /// goals are written once.
-    static let penTimes: [Double] = [0.8, 0.55, 0.8, 0.55]
-    static let revealDurations: [Double] = [2.6, 1.75, 3.55, 1.6]
+    /// No pen round the edge any more: this is the beat before the writing starts.
+    static let penTimes: [Double] = [0.35, 0.55, 0.35, 0.55]
+    static let revealDurations: [Double] = [2.3, 1.75, 3.2, 1.6]
+    /// A written card's writing starts this long after it begins to surface.
+    static let writeAfter = 0.35
     /// What each shows once drawn (its contents index): the status ends on "İşte".
     private static let revealEndsOn = [0, 0, 0, 0]
     /// Goals: the first day's beat after the edge closes, and the beat between days (Kaan: 0.07
@@ -624,10 +634,12 @@ private struct WallCollage: View {
     /// four read as one breath. (The drawn version: scratchpad WelcomeStep.v13-drawn.swift.)
     /// v15 (Kaan: too quick, no order of focus): strictly one at a time. Each settles fully
     /// before the next begins, so the eye has one place to be.
-    static let arriveEvery = 0.75
+    static let arriveEvery = 0.6
     static let arriveSettle = 0.9
     static var revealTotal: Double {
-        arriveEvery * Double(revealOrder.count - 1) + arriveSettle
+        revealOrder.reduce(0) { sum, i in
+            sum + (written.contains(i) ? writeAfter + revealDurations[i] + revealRest : arriveEvery)
+        } - arriveEvery + arriveSettle
     }
     /// Which piece turns next: spread around the heart, never two neighbours in a row.
     private static let turnOrder = [1, 2, 0, 3]
@@ -678,7 +690,7 @@ private struct WallCollage: View {
          onDone: (() -> Void)? = nil) {
         self.light = light; self.compact = compact; self.appearAt = appearAt; self.turnAt = turnAt
         self.onDone = onDone
-        _reveal = State(initialValue: Array(repeating: 1, count: Self.pieces.count))
+        _reveal = State(initialValue: (0..<Self.pieces.count).map { appearAt != nil && Self.written.contains($0) ? 0 : 1 })
         _shown = State(initialValue: Array(repeating: appearAt == nil, count: Self.pieces.count))
     }
 
@@ -730,11 +742,25 @@ private struct WallCollage: View {
         try? await Task.sleep(for: .seconds(appearAt))
         for (n, i) in Self.revealOrder.enumerated() {
             guard !Task.isCancelled else { return }
+            let last = n == Self.revealOrder.count - 1
             withAnimation(reduceMotion ? .easeOut(duration: 0.6) : .spring(response: 0.85, dampingFraction: 0.9)) {
                 shown[i] = true
             }
             if !reduceMotion { Haptics.tick() }
-            try? await Task.sleep(for: .seconds(n < Self.revealOrder.count - 1 ? Self.arriveEvery : Self.arriveSettle))
+            if Self.written.contains(i) {
+                // then its contents, written in reading order
+                try? await Task.sleep(for: .seconds(Self.writeAfter))
+                guard !Task.isCancelled else { return }
+                let duration = reduceMotion ? 0.6 : Self.revealDurations[i]
+                withAnimation(reduceMotion ? .easeOut(duration: duration) : .linear(duration: duration)) { reveal[i] = 1 }
+                async let felt: Void = reduceMotion ? () : feel(i, duration: duration)
+                try? await Task.sleep(for: .seconds(duration))
+                await felt
+                guard !Task.isCancelled else { return }
+                try? await Task.sleep(for: .seconds(last ? Self.arriveSettle : Self.revealRest))
+            } else {
+                try? await Task.sleep(for: .seconds(last ? Self.arriveSettle : Self.arriveEvery))
+            }
         }
         guard !Task.isCancelled else { return }
         onDone?()
@@ -1330,7 +1356,6 @@ private struct Ghost<Content: View>: View, Animatable {
         let lit = UnitPoint(x: 0.5 + ux * 0.5, y: 0.5 + uy * 0.5)
         let dark = UnitPoint(x: 0.5 - ux * 0.5, y: 0.5 - uy * 0.5)
         let r = Reveal(reveal, duration: timing.0, pen: timing.1)
-        let edgeRect = CGRect(x: 0.5, y: 0.5, width: width - 1, height: height - 1)
         content(r)
             .foregroundStyle(Palette.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -1338,8 +1363,7 @@ private struct Ghost<Content: View>: View, Animatable {
             .frame(width: width, height: height)
             // glass, not a hollow outline: a little denser at the top, where the light falls
             .background(shape.fill(LinearGradient(colors: [Palette.ink.opacity(0.06), Palette.ink.opacity(0.025)],
-                                                  startPoint: .top, endPoint: .bottom))
-                .opacity(r.glass))
+                                                  startPoint: .top, endPoint: .bottom)))
             .overlay(
                 shape.strokeBorder(
                     LinearGradient(stops: [
@@ -1349,7 +1373,6 @@ private struct Ghost<Content: View>: View, Animatable {
                         .init(color: Palette.ink.opacity(0.3), location: 1),
                     ], startPoint: lit, endPoint: dark),
                     lineWidth: 1)
-                .opacity(r.edge)
             )
             // a hairline of light along the top edge of the glass
             .overlay(
@@ -1358,22 +1381,8 @@ private struct Ghost<Content: View>: View, Animatable {
                                            .init(color: .clear, location: 0.35)],
                                    startPoint: .top, endPoint: .bottom),
                     lineWidth: 0.6)
-                .opacity(r.edge)
             )
             .opacity(presence)
-            // the edge breathes once as the pen closes it
-            .overlay {
-                if r.breath > 0.01, reveal < 1 {
-                    shape.stroke(tint.glow.color.opacity(0.45 * r.breath), lineWidth: 3).blur(radius: 4)
-                }
-            }
-            // the pen, at its own strength: it is the one thing to follow
-            .overlay {
-                if reveal > 0, reveal < 1 {
-                    PenLine(path: RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: edgeRect),
-                            drawn: r.draw, nib: r.nib, fade: max(0.55, presence) * (1 - r.edge))
-                }
-            }
     }
 }
 

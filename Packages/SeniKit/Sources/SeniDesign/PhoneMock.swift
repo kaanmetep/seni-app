@@ -8,6 +8,8 @@ import SwiftUI
 public struct PhoneMock<Screen: View>: View {
     let width: CGFloat
     let showsStatusTime: Bool
+    /// 0 = the screen asleep (black glass), 1 = on.
+    let screenOn: Double
     let screen: Screen
     @Environment(\.neonTint) private var tint
 
@@ -16,9 +18,10 @@ public struct PhoneMock<Screen: View>: View {
     static var screenSize: CGSize { CGSize(width: 393, height: 852) }
 
     /// `showsStatusTime: false` for a lock screen, where the big clock replaces the small one.
-    public init(width: CGFloat, showsStatusTime: Bool = true, @ViewBuilder screen: () -> Screen) {
+    public init(width: CGFloat, showsStatusTime: Bool = true, screenOn: Double = 1, @ViewBuilder screen: () -> Screen) {
         self.width = width
         self.showsStatusTime = showsStatusTime
+        self.screenOn = screenOn
         self.screen = screen()
     }
 
@@ -34,7 +37,7 @@ public struct PhoneMock<Screen: View>: View {
             RoundedRectangle(cornerRadius: bodyRadius, style: .continuous)
                 .fill(tint.bloom.color)
                 .blur(radius: 50)
-                .opacity(0.13)
+                .opacity(0.04 + 0.09 * screenOn)
                 .padding(.horizontal, width * 0.06)
             sideButtons
             phoneBody(shape: RoundedRectangle(cornerRadius: bodyRadius, style: .continuous))
@@ -87,6 +90,8 @@ public struct PhoneMock<Screen: View>: View {
             screen
                 .frame(width: size.width, height: size.height, alignment: .top)
             StatusBar(showsTime: showsStatusTime)
+            // asleep: the glass is black
+            Color.black.opacity(1 - screenOn)
             // Dynamic Island
             Capsule()
                 .fill(Color.black)

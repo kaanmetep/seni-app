@@ -40,6 +40,8 @@ public final class OnboardingModel {
     var heroPlayed = false
     /// The three group names have been introduced (coming back skips straight to the choices).
     var groupsPlayed = false
+    /// The preview's phone has woken and unlocked once; coming back, it is simply there.
+    var previewPlayed = false
     /// The group whose choices are open on the groups screen.
     var activeGroup: TrackerGroup = .now
     /// Direction of the last move, for haptics/analytics later.
@@ -84,6 +86,7 @@ public final class OnboardingModel {
             openingPlayed = true
             heroPlayed = true
             groupsPlayed = jump.rawValue > OnboardingStep.groups.rawValue
+            previewPlayed = jump.rawValue > OnboardingStep.preview.rawValue
             if jump == .groups, let g = args.firstIndex(of: "-seniGroup"), g + 1 < args.count,
                let raw = Int(args[g + 1]), let group = TrackerGroup(rawValue: raw) {
                 groupsPlayed = true

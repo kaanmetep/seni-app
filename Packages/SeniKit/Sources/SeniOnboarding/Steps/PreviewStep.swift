@@ -2,7 +2,15 @@ import SeniCore
 import SeniDesign
 import SwiftUI
 
-/// The preview, without a headline: their own home screen, as it will look tomorrow morning,
+/// The payoff before the paywall (Kaan 2026-12-09: "this screen doesn't feel like enough"):
+/// "İşte ekranın." and their phone *happening*, not just shown. The phone rises asleep, its
+/// glass black; it wakes like a real iPhone (the light comes up, one soft beat); the
+/// notifications about what they picked arrive one by one, each with a tick; a breath; then it
+/// unlocks by itself and their widgets come onto the home screen one after another, the way
+/// the welcome screen's widgets did. A tap on the chooser (or a swipe) at any point skips to
+/// the end. Played once; coming back, it is simply there.
+///
+/// Their own home screen, as it will look tomorrow morning,
 /// wearing exactly what they picked on the groups screen. A big iPhone rises from the bottom:
 /// the pair widget only if they share something live ("Şu an."), then one small widget per
 /// chosen tracker. Above the phone, two drawn choices switch it between the home screen and
@@ -14,8 +22,24 @@ struct PreviewStep: View {
     let model: OnboardingModel
     @State private var place: Place = .home
     /// Home screen or lock screen, chosen above the phone.
-    @State private var isUnlocked = true
+    @State private var isUnlocked: Bool
     @Namespace private var underline
+    /// The reveal: the screen's light (0 asleep … 1), how many notifications and widgets are in.
+    @State private var wake: Double
+    @State private var notesIn: Int
+    @State private var widgetsIn: Int
+    @State private var revealDone: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(model: OnboardingModel) {
+        self.model = model
+        let played = model.previewPlayed
+        _isUnlocked = State(initialValue: played)
+        _wake = State(initialValue: played ? 1 : 0)
+        _notesIn = State(initialValue: played ? 9 : 0)
+        _widgetsIn = State(initialValue: played ? 9 : 0)
+        _revealDone = State(initialValue: played)
+    }
 
     enum Place: CaseIterable {
         case home, out, onTheWay
@@ -45,11 +69,13 @@ struct PreviewStep: View {
     var body: some View {
         StepScaffold(model: model, showsWordmark: true) {
             VStack(alignment: .leading, spacing: 0) {
+                headline
+                    .rise(0)
                 chooser
-                    .padding(.top, 8)
+                    .padding(.top, 22)
                     .rise(1)
                 phone
-                    .padding(.top, 26)
+                    .padding(.top, 18)
                     .rise(2, base: 0.1, .phone)
             }
         } aside: {
@@ -57,6 +83,7 @@ struct PreviewStep: View {
         } action: {
             GoButton("Hadi kuralım", action: model.goNext)
         }
+        .task { await reveal() }
         .task {
             // your tile lives on its own: every few seconds you're somewhere else
             // (only among the places they chose to share)
@@ -73,10 +100,90 @@ struct PreviewStep: View {
         }
     }
 
-    /// The same switch as tapping "Ana ekran" / "Kilit ekranı".
+    /// The same switch as tapping "Ana ekran" / "Kilit ekranı". Touching it during the
+    /// reveal skips to the end of it.
     private func show(home: Bool) {
+        finishReveal()
         guard isUnlocked != home else { return }
         withAnimation(Motion.ease(0.9)) { isUnlocked = home }
+    }
+
+    // MARK: The reveal
+
+    private func reveal() async {
+        guard !revealDone else { return }
+        guard !reduceMotion else { finishReveal(); return }
+        model.previewPlayed = true
+        // the phone rises asleep; it wakes once it has landed
+        try? await Task.sleep(for: .seconds(1.1))
+        guard !Task.isCancelled, !revealDone else { return }
+        Haptics.softBeat()
+        withAnimation(.easeOut(duration: 0.9)) { wake = 1 }
+        try? await Task.sleep(for: .seconds(1.0))
+        // the notifications arrive, oldest first, each one on top of the last
+        for i in 0..<notes.count {
+            guard !Task.isCancelled, !revealDone else { return }
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.84)) { notesIn = i + 1 }
+            Haptics.tick()
+            try? await Task.sleep(for: .seconds(0.8))
+        }
+        // a breath on the full lock screen, then it unlocks by itself
+        try? await Task.sleep(for: .seconds(1.4))
+        guard !Task.isCancelled, !revealDone else { return }
+        withAnimation(Motion.ease(0.9)) { isUnlocked = true }
+        try? await Task.sleep(for: .seconds(0.45))
+        // and their widgets come onto the home screen, one after another
+        for i in 0..<homePieces {
+            guard !Task.isCancelled, !revealDone else { return }
+            withAnimation(.spring(response: 0.85, dampingFraction: 0.9)) { widgetsIn = i + 1 }
+            Haptics.tick()
+            try? await Task.sleep(for: .seconds(0.5))
+        }
+        revealDone = true
+    }
+
+    private func finishReveal() {
+        guard !revealDone else { return }
+        revealDone = true
+        model.previewPlayed = true
+        withAnimation(Motion.ease(0.6)) {
+            wake = 1
+            notesIn = 9
+            widgetsIn = 9
+        }
+    }
+
+    /// How many widgets the home screen holds (the pair widget first, then one per group).
+    private var homePieces: Int { (showsPair ? 1 : 0) + homeGroups.count }
+
+    // MARK: İşte ekranın.
+
+    /// In the slides' voice: a serif name with the app's pink full stop, and one quiet line
+    /// that follows the chooser.
+    private var headline: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text("İşte ekranın")
+                    .foregroundStyle(Palette.ink)
+                Text(verbatim: ".")
+                    .foregroundStyle(kind.tint.glow.color)
+                    .shadow(color: kind.tint.glow.color.opacity(0.55), radius: 6)
+            }
+            .font(Typography.serif(44))
+            .tracking(-1.3)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            ZStack(alignment: .leading) {
+                Text("Kilidi açmadan, bir bakışta.")
+                    .opacity(isUnlocked ? 0 : 1)
+                Text("Ana ekranında, her an.")
+                    .opacity(isUnlocked ? 1 : 0)
+            }
+            .font(Typography.body)
+            .foregroundStyle(Palette.mute)
+            .animation(Motion.ease(0.6), value: isUnlocked)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Ana ekran / Kilit ekranı
@@ -98,9 +205,9 @@ struct PreviewStep: View {
                 Group {
                     if isHome { HomeScreenDrawing() } else { LockScreenDrawing() }
                 }
-                .frame(width: 74, height: 44)
+                .frame(width: 60, height: 36)
                 Text(isHome ? "Ana ekran" : "Kilit ekranı")
-                    .font(Typography.serif(18))
+                    .font(Typography.serif(16))
                     .tracking(-0.2)
                     .foregroundStyle(Palette.ink)
                     .padding(.bottom, 8)
@@ -129,7 +236,7 @@ struct PreviewStep: View {
             let width = min(geo.size.width + 16, 360)
             // room above and beside the phone so its glow isn't cut by the fade mask
             let room: CGFloat = 70
-            PhoneMock(width: width, showsStatusTime: isUnlocked) { screens }
+            PhoneMock(width: width, showsStatusTime: isUnlocked, screenOn: wake) { screens }
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, room)
                 .mask(alignment: .top) {
@@ -177,12 +284,14 @@ struct PreviewStep: View {
                     .frame(width: 338)
                     .animation(Motion.ease(0.6), value: place)
                     .sensoryFeedback(.selection, trigger: place)
+                    .modifier(Arrive(shown: widgetsIn > 0))
             }
             LazyVGrid(columns: [GridItem(.fixed(158), spacing: 22), GridItem(.fixed(158), spacing: 22)],
                       alignment: .leading, spacing: 22) {
                 // one widget per group, each turning through what's in it (Kaan 2026-12-08)
-                ForEach(homeGroups, id: \.0) { _, list in
-                    GroupArtWidget(items: list.map { ($0, sample(for: $0)) })
+                ForEach(Array(homeGroups.enumerated()), id: \.element.0) { i, entry in
+                    GroupArtWidget(items: entry.1.map { ($0, sample(for: $0)) })
+                        .modifier(Arrive(shown: widgetsIn > i + (showsPair ? 1 : 0)))
                 }
             }
             .frame(width: 338, alignment: .leading)
@@ -232,10 +341,13 @@ struct PreviewStep: View {
                         .frame(width: 358 / 1.22)
                         .scaleEffect(1.22)
                         .frame(height: 56)
-                        .rise(8 + index * 3, base: 0.4)
+                        // newest on top: it arrives last
+                        .modifier(NoteArrive(shown: notesIn > notes.count - 1 - index))
                 }
             }
-            .padding(.top, 64)
+            // close under the widgets, so all three arrive in sight above the fade (the
+            // headline pushed the phone down, 2026-12-09)
+            .padding(.top, 30)
             Spacer(minLength: 0)
             HStack {
                 LockButton(symbol: "flashlight.off.fill")
@@ -528,6 +640,30 @@ private struct GroupArtWidget: View {
 }
 
 /// Flashlight / camera at the bottom of the lock screen.
+/// A widget coming onto the home screen: surfacing from soft focus, a touch small and low.
+private struct Arrive: ViewModifier {
+    let shown: Bool
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .blur(radius: shown ? 0 : 9)
+            .scaleEffect(shown ? 1 : 0.92)
+            .offset(y: shown ? 0 : 12)
+    }
+}
+
+/// A notification arriving on the lock screen: dropping in from just above, as iOS does.
+private struct NoteArrive: ViewModifier {
+    let shown: Bool
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .blur(radius: shown ? 0 : 4)
+            .scaleEffect(shown ? 1 : 0.94, anchor: .top)
+            .offset(y: shown ? 0 : -18)
+    }
+}
+
 private struct LockButton: View {
     let symbol: String
     var body: some View {

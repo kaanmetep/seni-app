@@ -19,8 +19,19 @@ struct SaveStep: View {
             // not spread from top to bottom. The invite is only a small note.
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                SignMark(figure: draft.kind.figure, writesIn: true)
-                    .frame(height: 120)
+                // they have just subscribed: this only makes their account (Kaan 2026-12-09: no
+                // persuading, no heart here)
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .bold))
+                    Text("Aboneliğin aktif")
+                        .font(.system(size: 13, weight: .medium))
+                }
+                .foregroundStyle(model.tint.mark.color)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(model.tint.mark.color.opacity(0.12)))
+                .rise(0, base: 0.2)
                 VStack(spacing: 10) {
                     GroupWord(text: String(localized: "Son bir adım."), size: 44, lit: false, delay: 0.4)
                     Text(verbatim: model.copy.saveSubtitle)

@@ -73,8 +73,8 @@ struct OnboardingCopy {
     var inviteSubtitle: LocalizedStringKey { "Bu anahtar yalnızca onun." }
 
     var saveSubtitle: String {
-        // what signing in is for; the invite is a note under the button
-        return String(localized: "Seçtiğin her şey kaydolsun, hiç kaybolmasın.")
+        // after the purchase: only the account is left
+        return String(localized: "Apple ile giriş yap, hesabını oluşturalım.")
     }
 
     func shareMessage(_ code: String) -> String {

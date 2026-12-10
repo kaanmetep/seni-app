@@ -73,8 +73,8 @@ struct OnboardingCopy {
     var inviteSubtitle: LocalizedStringKey { "Bu anahtar yalnızca onun." }
 
     var saveSubtitle: String {
-        let name = other.isEmpty ? String(localized: "onu") : TurkishSuffix.accusative(other)
-        return String(localized: "Giriş yap, sonra \(name) çağır.")
+        // what signing in is for; the invite is a note under the button
+        return String(localized: "Seçtiğin her şey kaydolsun, hiç kaybolmasın.")
     }
 
     func shareMessage(_ code: String) -> String {

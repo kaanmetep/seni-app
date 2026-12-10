@@ -689,7 +689,8 @@ private struct WallCollage: View {
     /// then the one counter beside that. Nothing else.
     private static let revealOrder = [2, 0, 1]
     /// The cards whose contents are written in (the rest surface already filled).
-    private static let written: Set<Int> = [0, 2]
+    /// v18 (Kaan 2026-12-09: no writing after all): none; every widget switches on (see `SwitchOn`).
+    private static let written: Set<Int> = []
     /// One at a time (Kaan): the next starts only once the last has settled, after a hair of rest.
     /// v4 (Kaan: "too quick, careless"): a rhythm instead of one speed. The first is drawn
     /// slowest (it teaches the eye what is happening), the two small ones quicker, the goals
@@ -722,8 +723,10 @@ private struct WallCollage: View {
     /// four read as one breath. (The drawn version: scratchpad WelcomeStep.v13-drawn.swift.)
     /// v15 (Kaan: too quick, no order of focus): strictly one at a time. Each settles fully
     /// before the next begins, so the eye has one place to be.
-    static let arriveEvery = 0.6
-    static let arriveSettle = 0.9
+    /// v18: each switches on over `switchOn` s; the next waits until it has settled.
+    static let switchOn = 1.1
+    static let arriveEvery = 1.2
+    static let arriveSettle = 1.1
     static var revealTotal: Double {
         revealOrder.reduce(0) { sum, i in
             sum + (written.contains(i) ? writeAfter + revealDurations[i] + revealRest : arriveEvery)
@@ -774,6 +777,8 @@ private struct WallCollage: View {
     @State private var reveal: [Double]
     /// Each widget has surfaced (see `arriveEvery`).
     @State private var shown: [Bool]
+    /// Each widget's switch-on, 0 … 1 (see `SwitchOn`).
+    @State private var lit: [Double]
 
 
     init(light: Double, compact: Bool, appearAt: Double?, turnAt: Double,
@@ -782,6 +787,7 @@ private struct WallCollage: View {
         self.onDone = onDone
         _reveal = State(initialValue: (0..<Self.pieces.count).map { appearAt != nil && Self.written.contains($0) ? 0 : 1 })
         _shown = State(initialValue: Array(repeating: appearAt == nil, count: Self.pieces.count))
+        _lit = State(initialValue: Array(repeating: appearAt == nil ? 1 : 0, count: Self.pieces.count))
     }
 
     /// DEBUG: `-seniCardTurn N` opens every card on its Nth content and stops the turning, to
@@ -811,11 +817,9 @@ private struct WallCollage: View {
                       timing: (Self.revealDurations[i], Self.penTimes[i]))
                     .rotationEffect(.degrees(p.r))
                     .blur(radius: p.depth > 0.7 ? 1.6 * p.depth : 0)
-                    // surfacing: out of a soft blur, a hair small and low (Reduce Motion: a fade)
-                    .scaleEffect(shown[i] || reduceMotion ? 1 : 0.92)
-                    .offset(y: shown[i] || reduceMotion ? 0 : 12 * k)
-                    .blur(radius: shown[i] || reduceMotion ? 0 : 9)
-                    .opacity((shown[i] ? 1 : 0) * light)
+                    // switching on like the sign (Reduce Motion: a fade)
+                    .modifier(SwitchOn(p: reduceMotion ? (shown[i] ? 1 : 0) : lit[i]))
+                    .opacity(light)
                     .position(x: c.x + dx, y: c.y + dy)
                     .parallax(-1 - 5 * p.depth)
             }
@@ -833,10 +837,15 @@ private struct WallCollage: View {
         for (n, i) in Self.revealOrder.enumerated() {
             guard !Task.isCancelled else { return }
             let last = n == Self.revealOrder.count - 1
-            withAnimation(reduceMotion ? .easeOut(duration: 0.6) : .spring(response: 0.85, dampingFraction: 0.9)) {
-                shown[i] = true
+            withAnimation(reduceMotion ? .easeOut(duration: 0.6) : nil) { shown[i] = true }
+            if !reduceMotion {
+                withAnimation(.linear(duration: Self.switchOn)) { lit[i] = 1 }
+                // a soft tick as it catches (see `SwitchOn`)
+                Task {
+                    try? await Task.sleep(for: .seconds(Self.switchOn * 0.33))
+                    Haptics.tick()
+                }
             }
-            if !reduceMotion { Haptics.tick() }
             if Self.written.contains(i) {
                 // then its contents, written in reading order
                 try? await Task.sleep(for: .seconds(Self.writeAfter))
@@ -1257,6 +1266,38 @@ private struct CrackleRenderer: TextRenderer {
                 }
             }
         }
+    }
+}
+
+/// A widget on the phone switching on, in the sign's language (Kaan 2026-12-09: no writing;
+/// "an entrance that fits right here"): out of the dark it comes up most of the way, catches
+/// once the way a neon tube does (a soft dip, not a flicker), and comes on fully, settling from
+/// a hair small; a breath of the sign's pink round it as it catches, cooling as it settles.
+/// One at a time, in order (see `WallCollage.revealOrder`).
+private struct SwitchOn: ViewModifier, Animatable {
+    var p: Double
+    var animatableData: Double { get { p } set { p = newValue } }
+    @Environment(\.neonTint) private var tint
+
+    private static func s(_ a: Double, _ b: Double, _ x: Double) -> Double {
+        let t = min(max((x - a) / (b - a), 0), 1)
+        return t * t * (3 - 2 * t)
+    }
+
+    private static func bump(_ x: Double, at: Double, width: Double) -> Double {
+        let d = (x - at) / width
+        return exp(-d * d)
+    }
+
+    func body(content: Content) -> some View {
+        let light = p >= 1 ? 1 : max(0, min(1, 0.7 * Self.s(0, 0.22, p)
+                                                - 0.38 * Self.bump(p, at: 0.3, width: 0.05)
+                                                + 0.3 * Self.s(0.34, 0.72, p)))
+        let glow = p >= 1 ? 0 : Self.s(0.05, 0.3, p) * (1 - Self.s(0.42, 1, p))
+        content
+            .shadow(color: tint.glow.color.opacity(0.55 * glow), radius: 16)
+            .scaleEffect(0.965 + 0.035 * Self.s(0, 0.75, p))
+            .opacity(light)
     }
 }
 

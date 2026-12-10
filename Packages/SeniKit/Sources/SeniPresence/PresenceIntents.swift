@@ -47,48 +47,7 @@ public struct WokeUpIntent: AppIntent {
 }
 
 // MARK: Focus Filter
+// Lives in the app target (App/Sources/SeniFocusFilter.swift): Settings › Focus › Add Filter
+// didn't list seni while the filter was defined here in the package (Kaan 2026-12-10).
 
-public enum FocusStatusOption: String, AppEnum {
-    case sleep, work
-
-    public static let typeDisplayRepresentation: TypeDisplayRepresentation = "Durum"
-    public static let caseDisplayRepresentations: [FocusStatusOption: DisplayRepresentation] = [
-        .sleep: "Uyuyor",
-        .work: "Çalışıyor",
-    ]
-
-    var mode: PresenceSignals.FocusMode {
-        switch self {
-        case .sleep: .sleep
-        case .work: .work
-        }
-    }
-}
-
-/// Added by the user in Settings → Focus → (Uyku / İş) → Focus Filters → seni.
-/// iOS calls `perform()` when that Focus turns on, and again with an empty parameter when it
-/// turns off. seni never learns which other Focus modes exist or are on.
-public struct SeniFocusFilter: SetFocusFilterIntent {
-    public static let title: LocalizedStringResource = "seni durumu"
-    public static let description = IntentDescription("Bu odak açıkken seni'de görünen durumun.")
-
-    @Parameter(title: "Durum")
-    public var status: FocusStatusOption?
-
-    public var displayRepresentation: DisplayRepresentation {
-        switch status {
-        case .sleep: "Uyuyor"
-        case .work: "Çalışıyor"
-        case nil: "Durum seç"
-        }
-    }
-
-    public init() {}
-
-    @MainActor
-    public func perform() async throws -> some IntentResult {
-        PresenceEngine.shared.focusChanged(status?.mode ?? .off)
-        return .result()
-    }
-}
 #endif

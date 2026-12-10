@@ -20,13 +20,13 @@ struct SetupCopy {
 
     var introTitle: String {
         // what the setup is for: everything updating by itself (Kaan 2026-12-10: not "for Ece")
-        return String(localized: "Her şey kendiliğinden işlesin.")
+        return String(localized: "Telefonunu hazırlayalım.")
     }
 
     func introDetail(_ count: Int) -> String {
         count <= 1
-            ? String(localized: "Tek bir izin, birkaç saniye.")
-            : String(localized: "\(count) küçük adım, yaklaşık bir dakika.")
+            ? String(localized: "Tek bir izin, birkaç saniye. Sonra her şey kendiliğinden olur.")
+            : String(localized: "Bir kerelik, yaklaşık bir dakika. Sonra her şey kendiliğinden olur.")
     }
 
     var promise: String {

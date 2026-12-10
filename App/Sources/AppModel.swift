@@ -139,14 +139,17 @@ final class AppModel {
     /// The setup guide (notifications + what was picked under "Şu an.", one page each) takes the
     /// screen at once, in place of home (Kaan: it used to arrive 2-3 s late, after a glimpse of home).
     func onboardingFinished() async {
+        var everything = false
         #if DEBUG
+        // a dev start skips the picks: walk the whole setup, every step (Kaan 2026-12-10)
+        everything = devHoldsOnboarding
         devHoldsOnboarding = false
         #endif
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         await reload { [corner] in
             let pending = LiveShare.takePending()
-            let shares = LiveShare.chosen() ?? Set(pending)
-            guard !pending.isEmpty || settings.authorizationStatus == .notDetermined else { return }
+            let shares = everything ? Set(LiveShare.allCases) : (LiveShare.chosen() ?? Set(pending))
+            guard everything || !pending.isEmpty || settings.authorizationStatus == .notDetermined else { return }
             corner.setup = SetupRequest(shares: shares)
         }
     }

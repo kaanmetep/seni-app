@@ -103,51 +103,31 @@ struct SetupGuide: View {
     /// arrive one after another, calmly; the promise and the button come last.
     private var intro: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: Self.isCompact ? 20 : 40).frame(maxHeight: Self.isCompact ? 36 : 84)
+            // v2 (Kaan 2026-12-10: "nobody reads the list"): the title and one line, gathered in
+            // the middle; the rail shows the count once it starts
+            Spacer(minLength: 20)
             Text(verbatim: copy.introTitle)
-                .displayStyle(Self.isCompact ? 30 : 36)
+                .displayStyle(Self.isCompact ? 34 : 42)
                 .fixedSize(horizontal: false, vertical: true)
                 .rise(0, base: 0.25, Entrance(duration: 1.1, distance: 12, blur: 8, stagger: 0))
             Text(verbatim: copy.introDetail(introItems.count))
-                .font(Typography.body)
-                .foregroundStyle(Palette.mute)
+                .font(Typography.serif(Self.isCompact ? 19 : 21))
+                .foregroundStyle(Palette.ink.opacity(0.7))
+                .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12)
-                .rise(1, base: 0.45)
-
-            VStack(alignment: .leading, spacing: Self.isCompact ? 14 : 20) {
-                ForEach(Array(introItems.enumerated()), id: \.offset) { i, item in
-                    HStack(alignment: .center, spacing: 16) {
-                        SetupGlyph(kind: item.glyph)
-                            .frame(width: 40, height: 30)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: item.title)
-                                .font(Typography.serifRegular(Self.isCompact ? 17 : 19))
-                                .foregroundStyle(Palette.ink.opacity(0.94))
-                            Text(verbatim: item.line)
-                                .font(Typography.small)
-                                .foregroundStyle(Palette.mute)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .rise(i, base: 1.0, Entrance(duration: 0.9, distance: 10, blur: 5, stagger: 0.14))
-                }
-            }
-            .padding(.top, Self.isCompact ? 24 : 38)
-
+                .padding(.top, 14)
+                .rise(1, base: 0.5)
             Spacer(minLength: 20)
             Text(verbatim: copy.promise)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Palette.faint)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 14)
-                .rise(0, base: 1.0 + 0.14 * Double(introItems.count) + 0.3)
+                .rise(0, base: 0.9)
             PrimaryButton(String(localized: "Başlayalım")) {
                 withAnimation(Motion.ease(0.6)) { showsIntro = false }
             }
-            .rise(0, base: 1.0 + 0.14 * Double(introItems.count) + 0.45)
+            .rise(0, base: 1.0)
         }
         .padding(.horizontal, 26)
         .padding(.bottom, 14)

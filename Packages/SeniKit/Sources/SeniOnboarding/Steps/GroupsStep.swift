@@ -25,6 +25,10 @@ struct GroupsStep: View {
     /// "Başlayalım" pressed: everything but the first name folds up into it, before it moves
     /// (Kaan 2026-12-09: the words sinking out of focus while the name slid up over them).
     @State private var folded = false
+    /// Going to the next (or previous) slide: this one gathers itself up and leaves first,
+    /// bottom to top, and only then the next one writes itself in (Kaan 2026-12-09: the old
+    /// slide crossfading under the new one left a ghost of its words).
+    @State private var leaving = false
     /// "Geç" is on offer: from a moment after the page arrives until the last name comes
     /// (Kaan 2026-12-09: moved here from the first screen).
     @State private var skipOffered = false
@@ -87,12 +91,16 @@ struct GroupsStep: View {
                                            rows: group.rawValue - active.rawValue))
                             .animation(Motion.ease(0.75).delay(folded ? 0.09 * Double(abs(group.rawValue - active.rawValue)) : 0),
                                        value: folded)
+                            .modifier(Leave(amount: leaving && choosing ? 1 : 0))
+                            .animation(Motion.ease(0.6).delay(leaving ? 0.22 : 0), value: leaving)
                             .transition(departure(group.rawValue))
                     }
                     if choosing && group == active {
                         PhraseReveal(String(localized: "Takip etmek istediklerini seç."), start: 0.95, step: 1,
                                      font: Typography.body, color: Palette.mute, wordSpacing: 4)
                             .padding(.top, 10)
+                            .modifier(Leave(amount: leaving ? 1 : 0))
+                            .animation(Motion.ease(0.6).delay(leaving ? 0.11 : 0), value: leaving)
                             .id("hint-\(group.rawValue)")
                             .transition(.opacity)
                         // nothing here is a commitment: said right where the choosing happens
@@ -101,6 +109,8 @@ struct GroupsStep: View {
                             .foregroundStyle(Palette.faint)
                             .padding(.top, 4)
                             .rise(0, base: 1.9)
+                            .modifier(Leave(amount: leaving ? 1 : 0))
+                            .animation(Motion.ease(0.6).delay(leaving ? 0.11 : 0), value: leaving)
                             .id("later-\(group.rawValue)")
                             .transition(.opacity)
                         Group {
@@ -113,6 +123,8 @@ struct GroupsStep: View {
                                                              : model.draft.trackerIDs)
                                 .padding(.horizontal, -28)
                         }
+                        .modifier(Leave(amount: leaving ? 1 : 0))
+                        .animation(Motion.ease(0.6), value: leaving)
                         .id(group)
                         .transition(.opacity)
                     }
@@ -461,7 +473,20 @@ struct GroupsStep: View {
     }
 
     private func open(_ group: TrackerGroup) {
-        withAnimation(Motion.ease(0.8)) { model.activeGroup = group }
+        guard !leaving else { return }
+        Task {
+            leaving = true
+            try? await Task.sleep(for: .seconds(0.85))
+            // the next slide arrives on its own entrances (its name writes itself in, then the
+            // hint, then the choices), into an empty page
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) {
+                model.activeGroup = group
+                leaving = false
+            }
+            Haptics.softBeat()
+        }
     }
 
     private func done() {
@@ -590,6 +615,19 @@ private struct Depart: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(1 - amount)
+    }
+}
+
+/// A slide leaving: drawn up a little, softening and fading (the same gathering motion as the
+/// intro's fold).
+private struct Leave: ViewModifier {
+    let amount: Double
+    func body(content: Content) -> some View {
+        content
+            .opacity(1 - amount)
+            .blur(radius: 3 * amount)
+            .scaleEffect(1 - 0.04 * amount, anchor: .topLeading)
+            .offset(y: -18 * amount)
     }
 }
 

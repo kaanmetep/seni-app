@@ -24,8 +24,9 @@ struct SaveStep: View {
                         .rise(0, base: 0.5)
                 }
                 Spacer(minLength: 24)
-                promise
-                    .rise(1, base: 0.9)
+                LockedKey(other: draft.otherName.trimmed, length: draft.inviteCode.count)
+                    .padding(.horizontal, -8)
+                    .rise(1, base: 0.6)
                 Spacer(minLength: 24)
                 VStack(spacing: 0) {
                     Group {
@@ -82,20 +83,89 @@ struct SaveStep: View {
         }
         .task { isSignedIn = await SeniCloud.shared.isSignedIn }
     }
+}
 
-    /// The one sentence (v5, Kaan 2026-12-09: plain, one strong line; the drawn thread "looked
-    /// like a joke"): what signing up gives, in their names.
-    private var promise: some View {
-        let other = draft.otherName.trimmed.isEmpty ? String(localized: "Onun") : TurkishSuffix.genitive(draft.otherName.trimmed)
-        return (Text(verbatim: other + " ") + Text("telefonunda\nda ") +
-                Text("sen").foregroundColor(model.tint.mark.color) + Text(" olacaksın."))
-            .font(Typography.serif(36))
-            .minimumScaleFactor(0.7)
-            .lineLimit(2)
-            .tracking(-0.6)
-            .lineSpacing(2)
-            .foregroundStyle(Palette.ink)
-            .frame(maxWidth: .infinity, alignment: .leading)
+/// v6 (Kaan 2026-12-09: "from first principles, keep it plain but add something"): what
+/// signing up makes is the key the other person joins with. Here it is, the very tile the next
+/// screen shows, still locked: its characters are hidden points that set in one by one, a lit
+/// padlock beside them. After sign-in the next screen opens it.
+private struct LockedKey: View {
+    let other: String
+    let length: Int
+    @State private var shown = 0
+    @State private var sweep: CGFloat = -0.3
+    @Environment(\.neonTint) private var tint
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var count: Int { max(length, 8) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TileCaption(other.isEmpty ? String(localized: "Anahtar") : String(localized: "\(other) için anahtar"))
+            HStack(alignment: .center) {
+                HStack(spacing: 0) {
+                    ForEach(0..<count, id: \.self) { i in
+                        Circle()
+                            .fill(Palette.ink.opacity(0.55))
+                            .frame(width: 7, height: 7)
+                            .frame(width: 22, height: 44)
+                            .opacity(i < shown ? 1 : 0)
+                            .scaleEffect(i < shown ? 1 : 0.3)
+                        if i == count / 2 - 1 { Color.clear.frame(width: 14, height: 1) }
+                    }
+                }
+                .overlay {
+                    // now and then a soft light passes over the hidden key
+                    GeometryReader { geo in
+                        LinearGradient(colors: [.clear, tint.mark.color.opacity(0.55), .clear],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 60)
+                            .offset(x: sweep * geo.size.width)
+                    }
+                    .mask {
+                        HStack(spacing: 0) {
+                            ForEach(0..<count, id: \.self) { i in
+                                Circle().frame(width: 7, height: 7).frame(width: 22, height: 44)
+                                if i == count / 2 - 1 { Color.clear.frame(width: 14, height: 1) }
+                            }
+                        }
+                    }
+                }
+                Spacer(minLength: 10)
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(tint.mark.color)
+                    .shadow(color: tint.glow.color.opacity(0.7), radius: 6)
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(tint.mark.color.opacity(0.12)))
+            }
+            .padding(.top, 4)
+            Text("Giriş yaptığın an açılır.")
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.mute)
+                .padding(.top, 6)
+        }
+        .tile(padding: 18, glow: 0.75, glowAt: .topTrailing)
+        .fixedSize(horizontal: false, vertical: true)
+        .task { await play() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Anahtar, giriş yaptığın an açılır"))
+    }
+
+    private func play() async {
+        if reduceMotion { shown = count; return }
+        try? await Task.sleep(for: .seconds(1.1))
+        for i in 1...count {
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { shown = i }
+            try? await Task.sleep(for: .seconds(0.07))
+        }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1.6))
+            sweep = -0.3
+            withAnimation(.easeInOut(duration: 1.4)) { sweep = 1.1 }
+            try? await Task.sleep(for: .seconds(2.6))
+        }
     }
 }
 

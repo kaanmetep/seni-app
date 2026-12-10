@@ -74,7 +74,7 @@ struct OnboardingCopy {
 
     var saveSubtitle: String {
         let name = other.isEmpty ? String(localized: "onu") : TurkishSuffix.accusative(other)
-        return String(localized: "Kaydet, sonra \(name) çağır.")
+        return String(localized: "Giriş yap, sonra \(name) çağır.")
     }
 
     func shareMessage(_ code: String) -> String {

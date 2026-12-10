@@ -21,6 +21,16 @@ struct WelcomeStep: View {
     @State private var wallGlow: Double = 0
     /// The room is dark until the sign switches on.
     @State private var isRoomLit = false
+    /// Taps on the picture while the widgets are drawn (see `WallCollage.hurry`).
+    @State private var rushes = 0
+    /// The widgets are all drawn: the words follow from here, so finishing them sooner brings
+    /// the title sooner (no empty wait).
+    @State private var widgetsDone = false
+    private var wordsReady: Bool { !isOpening || widgetsDone }
+    /// Seconds after the widgets are done (opening) or after appearing (coming back).
+    private func after(_ opening: Double, else back: Double) -> Double {
+        isOpening ? opening - Opening.widgetsDone : back
+    }
 
     init(model: OnboardingModel) {
         self.model = model
@@ -114,11 +124,13 @@ struct WelcomeStep: View {
     private var titleEntrance: Entrance { Entrance(duration: 1.25, distance: 12, blur: 9, stagger: 0) }
 
     private var wordsEntrance: Entrance { Entrance(duration: 1.0, distance: 10, blur: 4, stagger: 0.09) }
+    /// For the scaffold's own bottom entrance: none (this screen times its bottom row itself).
+    private static let inPlace = Entrance(duration: 0.01, distance: 0, blur: 0, stagger: 0)
 
     var body: some View {
         StepScaffold(model: model, showsWordmark: false, wordmarkLightsAt: nil, // the phone's status bar sits there now
                      wordmarkDelay: isOpening ? Opening.wordmark : 0,
-                     bottomDelay: isOpening ? Opening.bottom : 0.2, bottomEntrance: wordsEntrance) {
+                     bottomDelay: 0, bottomEntrance: Self.inPlace) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
@@ -141,7 +153,8 @@ struct WelcomeStep: View {
                             // the widgets come out one by one as the heart leaves the middle for
                             // its icon, which lands last, under them
                             WallCollage(light: wallGlow, compact: Self.isCompact,
-                                        appearAt: isOpening ? Opening.widgets : nil, turnAt: turnsAt)
+                                        appearAt: isOpening ? Opening.widgets : nil, turnAt: turnsAt,
+                                        rush: rushes) { widgetsDone = true }
                         }
                     }
                         .padding(.horizontal, -28)
@@ -179,11 +192,29 @@ struct WelcomeStep: View {
                 words
                     .padding(.bottom, Self.isCompact ? 18 : 30)
             }
+            // a tap finishes the widget being drawn (and nothing else)
+            .contentShape(Rectangle())
+            .onTapGesture { if isOpening, !widgetsDone { rushes += 1 } }
 
         } aside: {
-            TextAction("Davet kodum ya da hesabım var") { isReturningPending = true }
+            // the bottom row waits for the words too (its own entrance, so it can wait)
+            Group {
+                if wordsReady {
+                    TextAction("Davet kodum ya da hesabım var") { isReturningPending = true }
+                        .rise(5, base: after(Opening.bottom, else: 0.2), wordsEntrance)
+                } else {
+                    TextAction("Davet kodum ya da hesabım var") {}.hidden()
+                }
+            }
         } action: {
-            GoButton(action: model.goNext)
+            Group {
+                if wordsReady {
+                    GoButton(action: model.goNext)
+                        .rise(6, base: after(Opening.bottom, else: 0.2), wordsEntrance)
+                } else {
+                    GoButton {}.hidden()
+                }
+            }
         }
         .onAppear { model.openingPlayed = true }
         .confirmationDialog("", isPresented: $isReturningPending, titleVisibility: .hidden) {
@@ -205,7 +236,7 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Sevgilin,")
                     .displayStyle(Self.isCompact ? 38 : 46)
-                    .rise(0, base: isOpening ? Opening.title : 0.15, titleEntrance)
+                    .later(wordsReady) { $0.rise(0, base: after(Opening.title, else: 0.15), titleEntrance) }
                 // fixed again (Kaan 2026-12-08: the turning word is gone, "ekranında" it is);
                 // the word itself carries the sign's light, faintly (see `litWord`)
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -215,7 +246,7 @@ struct WelcomeStep: View {
                     .font(Typography.serifRegular(Self.isCompact ? 38 : 46))
                     .tracking(-0.9)
                     .foregroundStyle(Palette.ink.opacity(0.9))
-                    .rise(0, base: isOpening ? Opening.titleEnd : 0.2, titleEntrance)
+                    .later(wordsReady) { $0.rise(0, base: after(Opening.titleEnd, else: 0.2), titleEntrance) }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -225,7 +256,7 @@ struct WelcomeStep: View {
                 .foregroundStyle(Palette.mute)
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
-                .rise(0, base: isOpening ? Opening.subtitle : 0.25, wordsEntrance)
+                .later(wordsReady) { $0.rise(0, base: after(Opening.subtitle, else: 0.25), wordsEntrance) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -251,9 +282,10 @@ struct WelcomeStep: View {
             .animation(reduceMotion ? .easeInOut(duration: 0.8) : nil, value: wordOnAt != nil)
             .onChange(of: t >= Crackle.settled + 0.5) { _, done in if done { crackleDone = true } }
         }
-        .task {
-            guard isOpening, wordOnAt == nil else { return }
-            try? await Task.sleep(for: .seconds(Opening.wordOn))
+        .task(id: widgetsDone) {
+            guard isOpening, widgetsDone, wordOnAt == nil else { return }
+            try? await Task.sleep(for: .seconds(Opening.wordOn - Opening.widgetsDone))
+            guard !Task.isCancelled else { return }
             wordOnAt = .now
         }
     }
@@ -539,6 +571,10 @@ private struct WallCollage: View {
     let appearAt: Double?
     /// When the contents start to turn.
     let turnAt: Double
+    /// Bumped by a tap: the widget being drawn finishes, softly and quickly (see `hurry`).
+    var rush: Int = 0
+    /// Called once the last widget is drawn.
+    var onDone: (() -> Void)? = nil
 
     /// How far in the camera starts (scale of the whole wall).
     static let zoom: CGFloat = 0.5
@@ -625,9 +661,20 @@ private struct WallCollage: View {
     @State private var turns = Array(repeating: WallCollage.frozenTurn ?? 0, count: WallCollage.pieces.count)
     /// Each widget's entrance, 0 (dark) … 1 (on); animated linearly, eased inside `Reveal`.
     @State private var reveal: [Double]
+    /// A tap's fast-forward on top of the drawing, 0…1: the widget shows
+    /// reveal + (1 - reveal) × boost, so it only ever moves forward from where it is.
+    @State private var boost: [Double] = Array(repeating: 0, count: WallCollage.pieces.count)
 
-    init(light: Double, compact: Bool, appearAt: Double?, turnAt: Double) {
+    /// The widget being drawn, when it started and when it will be done.
+    @State private var active: (index: Int, start: Date, duration: Double)?
+    @State private var activeEnds = Date.distantFuture
+    @State private var hurried = false
+    @State private var feeling: Task<Void, Never>?
+
+    init(light: Double, compact: Bool, appearAt: Double?, turnAt: Double, rush: Int = 0,
+         onDone: (() -> Void)? = nil) {
         self.light = light; self.compact = compact; self.appearAt = appearAt; self.turnAt = turnAt
+        self.rush = rush; self.onDone = onDone
         _reveal = State(initialValue: Array(repeating: appearAt == nil ? 1 : 0, count: Self.pieces.count))
     }
 
@@ -655,7 +702,7 @@ private struct WallCollage: View {
                 piece(p, turn: turns[i], k: k, toHeart: toHeart, falloff: falloff,
                       presence: Self.presence(p, falloff: falloff),
                       reveal: reduceMotion ? 1 : reveal[i],
-                      timing: (Self.revealDurations[i], Self.penTimes[i]))
+                      timing: (Self.revealDurations[i], Self.penTimes[i]), boost: boost[i])
                     .rotationEffect(.degrees(p.r))
                     .blur(radius: p.depth > 0.7 ? 1.6 * p.depth : 0)
                     // Reduce Motion: no light running round, a plain fade
@@ -667,6 +714,7 @@ private struct WallCollage: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task { await arrive() }
+        .onChange(of: rush) { _, _ in hurry() }
         .task { await conduct() }
     }
 
@@ -674,22 +722,47 @@ private struct WallCollage: View {
     private func arrive() async {
         guard let appearAt else { return }
         try? await Task.sleep(for: .seconds(appearAt))
-        for i in Self.revealOrder {
-            guard !Task.isCancelled else { return }
+        for (n, i) in Self.revealOrder.enumerated() {
+            guard !Task.isCancelled else { feeling?.cancel(); return }
             let duration = Self.revealDurations[i]
             if Self.frozenTurn == nil, !reduceMotion {
                 var quiet = Transaction()
                 quiet.disablesAnimations = true
                 withTransaction(quiet) { turns[i] = Self.revealEndsOn[i] }
             }
+            hurried = false
+            active = (i, .now, duration)
+            activeEnds = .now + (reduceMotion ? 0.7 : duration)
             withAnimation(reduceMotion ? .easeOut(duration: 0.7) : .linear(duration: duration)) {
                 reveal[i] = 1
             }
-            // a child task: it stops with the opening (a tap that skips it leaves no stray ticks)
-            async let felt: Void = reduceMotion ? () : feel(i, duration: duration)
-            try? await Task.sleep(for: .seconds(duration + Self.revealRest))
-            await felt
+            if !reduceMotion { feeling = Task { await feel(i, duration: duration) } }
+            // until it is done (a tap can bring that closer, see `hurry`)
+            while Date() < activeEnds {
+                try? await Task.sleep(for: .milliseconds(30))
+                if Task.isCancelled { feeling?.cancel(); return }
+            }
+            active = nil
+            if n < Self.revealOrder.count - 1 {
+                try? await Task.sleep(for: .seconds(Self.revealRest))
+            }
         }
+        onDone?()
+    }
+
+    /// A tap while a widget is being drawn (Kaan): that one widget finishes, not with a cut but
+    /// fast-forwarded, the rest of its drawing played out in about half a second on an easing
+    /// curve; the next one then comes at its own pace. A stray tap costs one widget's drawing.
+    private func hurry() {
+        guard let a = active, !hurried, !reduceMotion else { return }
+        guard Date() < activeEnds - 0.25 else { return }
+        hurried = true
+        feeling?.cancel()
+        Haptics.tick()
+        let p = min(max(Date().timeIntervalSince(a.start) / a.duration, 0), 1)
+        let length = 0.35 + 0.3 * (1 - p)
+        activeEnds = .now + length
+        withAnimation(.timingCurve(0.25, 0.55, 0.3, 1, duration: length)) { boost[a.index] = 1 }
     }
 
     /// What the hand feels while a widget is drawn: a soft tick as its edge closes, and on the
@@ -768,13 +841,13 @@ private struct WallCollage: View {
 
     @ViewBuilder
     private func piece(_ p: Piece, turn: Int, k: CGFloat, toHeart: CGVector, falloff: CGFloat,
-                       presence: Double, reveal: Double, timing: (Double, Double)) -> some View {
+                       presence: Double, reveal: Double, timing: (Double, Double), boost: Double) -> some View {
         let w = p.w * k
         switch p.kind {
         case .medium:
             let s = Self.pick(Self.statuses, turn)
             Ghost(width: w, height: w * 0.47, radius: w * 0.11, toHeart: toHeart, glint: falloff,
-                  presence: presence, reveal: reveal, timing: timing) { r in
+                  presence: presence, reveal: reveal, timing: timing, boost: boost) { r in
                 // strictly in reading order: the left column top to bottom, then the picture
                 HStack(alignment: .bottom, spacing: w * 0.06) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -800,7 +873,7 @@ private struct WallCollage: View {
             let n = Self.pick(Self.numbers, turn)
             // a roomier margin than the others: the real small widget breathes (Kaan: text hugged the edge)
             Ghost(width: w, height: w, radius: w * 0.235, toHeart: toHeart, glint: falloff, inset: 0.2,
-                  presence: presence, reveal: reveal, timing: timing) { r in
+                  presence: presence, reveal: reveal, timing: timing, boost: boost) { r in
                 // the label, the number counting up to the days together, "gün"; nothing erased
                 // here (Kaan: only the first version)
                 // one fixed size per value, chosen by its final length (it jumped while counting:
@@ -827,7 +900,7 @@ private struct WallCollage: View {
         case .goal:
             let g = Self.pick(Self.goals, turn)
             Ghost(width: w, height: w * 0.6, radius: w * 0.12, toHeart: toHeart, glint: falloff,
-                  presence: presence, reveal: reveal, timing: timing) { r in
+                  presence: presence, reveal: reveal, timing: timing, boost: boost) { r in
                 // in reading order: the title, "bu hafta", then each row left to right, the
                 // days checked off one by one and its count running up with them
                 VStack(alignment: .leading, spacing: 0) {
@@ -851,7 +924,7 @@ private struct WallCollage: View {
             }
         case .notification:
             Ghost(width: w, height: w * 0.25, radius: w * 0.09, toHeart: toHeart, glint: falloff,
-                  presence: presence, reveal: reveal, timing: timing) { r in
+                  presence: presence, reveal: reveal, timing: timing, boost: boost) { r in
                 HStack(spacing: 8 * k) {
                     // the app's icon: the heart
                     RoundedRectangle(cornerRadius: 5 * k, style: .continuous)
@@ -874,7 +947,7 @@ private struct WallCollage: View {
             let d = Self.pick(Self.countdown, turn)
             let line = 3 * k
             let ring = Circle().inset(by: line / 2)
-            Drawn(reveal: reveal, timing: timing) { r in
+            Drawn(reveal: reveal, timing: timing, boost: boost) { r in
             VStack(spacing: 5 * k) {
                 ZStack {
                     // the track, from the left like the boxes: two arcs part and meet at the right
@@ -1145,12 +1218,15 @@ struct Reveal {
 struct Drawn<Content: View>: View, Animatable {
     var reveal: Double
     var timing: (Double, Double) = (1, 0.6)
+    var boost: Double = 0
     @ViewBuilder let content: (Reveal) -> Content
-    var animatableData: Double {
-        get { reveal }
-        set { reveal = newValue }
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(reveal, boost) }
+        set { reveal = newValue.first; boost = newValue.second }
     }
-    var body: some View { content(Reveal(reveal, duration: timing.0, pen: timing.1)) }
+    var body: some View {
+        content(Reveal(reveal + (1 - reveal) * boost, duration: timing.0, pen: timing.1))
+    }
 }
 
 /// Contents written in reading order under a soft-edged front (top left → bottom right).
@@ -1244,12 +1320,14 @@ private struct Ghost<Content: View>: View, Animatable {
     var reveal: Double = 1
     /// The whole entrance and the pen's time round the edge, in seconds (see `Reveal`).
     var timing: (Double, Double) = (1, 0.6)
+    /// A tap's fast-forward (see `WallCollage.boost`).
+    var boost: Double = 0
     /// Its contents, given the entrance at this frame (so they can be written in step).
     @ViewBuilder let content: (Reveal) -> Content
 
-    var animatableData: Double {
-        get { reveal }
-        set { reveal = newValue }
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(reveal, boost) }
+        set { reveal = newValue.first; boost = newValue.second }
     }
     @Environment(\.neonTint) private var tint
 
@@ -1260,6 +1338,7 @@ private struct Ghost<Content: View>: View, Animatable {
         // gradient across the piece, pink on the side nearest the heart
         let lit = UnitPoint(x: 0.5 + ux * 0.5, y: 0.5 + uy * 0.5)
         let dark = UnitPoint(x: 0.5 - ux * 0.5, y: 0.5 - uy * 0.5)
+        let reveal = self.reveal + (1 - self.reveal) * boost
         let r = Reveal(reveal, duration: timing.0, pen: timing.1)
         let edgeRect = CGRect(x: 0.5, y: 0.5, width: width - 1, height: height - 1)
         content(r)
@@ -1305,5 +1384,14 @@ private struct Ghost<Content: View>: View, Animatable {
                             drawn: r.draw, nib: r.nib, fade: max(0.55, presence) * (1 - r.edge))
                 }
             }
+    }
+}
+
+private extension View {
+    /// Hidden (keeping its place) until `ready`, then shown with `entrance` (which starts on
+    /// appearing, so it starts then).
+    @ViewBuilder
+    func later<V: View>(_ ready: Bool, _ entrance: (Self) -> V) -> some View {
+        if ready { entrance(self) } else { self.hidden() }
     }
 }

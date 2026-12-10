@@ -682,8 +682,10 @@ private struct WallCollage: View {
     /// of a soft blur, a hair small and low, settling into place on a gentle spring, a soft
     /// tick as it lands. Still one by one, in reading order, but overlapping a little, so the
     /// four read as one breath. (The drawn version: scratchpad WelcomeStep.v13-drawn.swift.)
-    static let arriveEvery = 0.3
-    static let arriveSettle = 0.85
+    /// v15 (Kaan: too quick, no order of focus): strictly one at a time. Each settles fully
+    /// before the next begins, so the eye has one place to be.
+    static let arriveEvery = 0.75
+    static let arriveSettle = 0.9
     static var revealTotal: Double {
         arriveEvery * Double(revealOrder.count - 1) + arriveSettle
     }
@@ -788,7 +790,7 @@ private struct WallCollage: View {
         try? await Task.sleep(for: .seconds(appearAt))
         for (n, i) in Self.revealOrder.enumerated() {
             guard !Task.isCancelled else { return }
-            withAnimation(reduceMotion ? .easeOut(duration: 0.6) : .spring(response: 0.75, dampingFraction: 0.88)) {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.6) : .spring(response: 0.85, dampingFraction: 0.9)) {
                 shown[i] = true
             }
             if !reduceMotion { Haptics.tick() }

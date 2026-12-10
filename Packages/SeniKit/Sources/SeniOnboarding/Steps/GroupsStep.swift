@@ -106,18 +106,6 @@ struct GroupsStep: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: choosing ? .top : .center)
             .padding(.bottom, choosing ? 0 : 30)
-            .background {
-                // the page drawing itself behind the names (see IntroBackdrop)
-                if !choosing {
-                    IntroBackdrop(starts: instant ? nil : Dictionary(uniqueKeysWithValues: TrackerGroup.allCases.map {
-                                      ($0, Self.nameDelay($0) + 0.25)
-                                  }),
-                                  warmAt: instant ? nil : Self.linesStart(.leagues) + 1.6)
-                        .opacity(swelled ? 0 : 1)
-                        .animation(Motion.ease(0.9), value: swelled)
-                        .transition(.opacity.animation(Motion.ease(0.9)))
-                }
-            }
         } aside: {
             if choosing {
                 Text("\(chosenCount) seçildi")
@@ -514,9 +502,12 @@ private struct GroupWord: View {
     private var word: some View {
         HStack(spacing: 0) {
             ForEach(Array(letters.enumerated()), id: \.offset) { i, letter in
+                // the full stop keeps the pink the letters land in, like the dot over the
+                // wordmark's i (Kaan 2026-12-09: the page had no colour of its own)
+                let stop = letter == "." && i == letters.count - 1
                 Text(verbatim: letter)
-                    .foregroundStyle(cooled ? Palette.ink : tint.glow.color)
-                    .shadow(color: tint.glow.color.opacity(cooled ? 0 : 0.85), radius: 10)
+                    .foregroundStyle(cooled && !stop ? Palette.ink : tint.glow.color)
+                    .shadow(color: tint.glow.color.opacity(cooled ? (stop ? 0.55 : 0) : 0.85), radius: stop ? 6 : 10)
                     .animation(delay == nil ? nil : .easeOut(duration: 0.8).delay(Double(i) * 0.055 + 0.3), value: cooled)
                     .opacity(shown ? 1 : 0)
                     .blur(radius: shown ? 0 : 9)

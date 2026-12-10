@@ -11,8 +11,46 @@ import SwiftUI
 ///
 /// The old who-screen (Sevgilimle. / Arkadaşımla. / Arkadaş grubumla., the mark rewriting itself
 /// as heart / rings / loops) is archived in docs/friend-modes/ for when those modes return.
+/// The first screen, and a way past its opening (Kaan 2026-12-09): from about a second after
+/// the first widget starts being written, one tap anywhere goes straight to the finished
+/// screen. The opening dissolves into the finished screen as it is when coming back (which
+/// settles in softly by itself): a crossfade with a little blur, and one soft beat.
+struct WelcomeScreen: View {
+    let model: OnboardingModel
+    @State private var take = 0
+
+    var body: some View {
+        ZStack {
+            WelcomeStep(model: model, onSkip: skip)
+                .id(take)
+                .transition(.asymmetric(insertion: .opacity,
+                                        removal: .modifier(active: SoftOut(on: true), identity: SoftOut(on: false))))
+        }
+    }
+
+    private func skip() {
+        Haptics.softBeat()
+        withAnimation(Motion.ease(0.9)) { take += 1 }
+    }
+}
+
+/// The opening going: fading, softening, drawing back a touch.
+private struct SoftOut: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        content
+            .opacity(on ? 0 : 1)
+            .blur(radius: on ? 8 : 0)
+            .scaleEffect(on ? 0.98 : 1)
+    }
+}
+
 struct WelcomeStep: View {
     let model: OnboardingModel
+    var onSkip: (() -> Void)?
+    /// One tap skips the rest of the opening (see `WelcomeScreen`): open from about a second
+    /// into the first widget's writing until the way in arrives.
+    @State private var skippable = false
     @Environment(\.neonTint) private var tint
     @State private var isOpening: Bool
     @State private var isSignInPending = false
@@ -30,8 +68,9 @@ struct WelcomeStep: View {
         isOpening ? opening - Opening.widgetsDone : back
     }
 
-    init(model: OnboardingModel) {
+    init(model: OnboardingModel, onSkip: (() -> Void)? = nil) {
         self.model = model
+        self.onSkip = onSkip
         _isOpening = State(initialValue: !model.openingPlayed)
         _camera = State(initialValue: model.openingPlayed ? 1 : 0)
         _dock = State(initialValue: model.openingPlayed ? 1 : 0)
@@ -220,6 +259,22 @@ struct WelcomeStep: View {
             }
         }
         .onAppear { model.openingPlayed = true }
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded {
+            guard skippable, let onSkip else { return }
+            skippable = false
+            onSkip()
+        })
+        .task {
+            guard isOpening, onSkip != nil else { return }
+            // the first widget surfaces, its writing starts `writeAfter` later, then a second
+            let open = Opening.widgets + WallCollage.writeAfter + 1.0
+            try? await Task.sleep(for: .seconds(open))
+            guard !Task.isCancelled else { return }
+            skippable = true
+            try? await Task.sleep(for: .seconds(Opening.bottom - open))
+            skippable = false
+        }
         .confirmationDialog("", isPresented: $isReturningPending, titleVisibility: .hidden) {
             Button("Davet kodum var") {
                 withAnimation(Motion.ease(0.5)) { model.isJoining = true }
@@ -1137,6 +1192,9 @@ enum Crackle {
     static func light(_ i: Int, of n: Int, at t: Double, tired: Bool = true) -> Double {
         guard t >= 0 else { return 0 }
         if t >= settled { return 1 }
+        // plain (Kaan 2026-12-09: "Sevgilin," and "hep" just write on, letter by letter, at
+        // the same pace; the flicker is "ekranında"'s own)
+        if !tired { return smooth(0.05 + Double(i) * 0.07, 0.05 + Double(i) * 0.07 + 0.32, t) }
         let onAt = 0.05 + Double(i) * 0.07 + noise(i, 1) * 0.12
         var v = smooth(onAt, onAt + 0.32, t)
         // a breath on the way up, for some letters
@@ -1158,7 +1216,8 @@ private struct CrackleText: ViewModifier {
     /// Set to skip the crackle (coming back, Reduce Motion): just this light.
     let fixed: Double?
     let letters: Int
-    /// Whether one letter flutters at the end ("ekranında" only).
+    /// The neon's flicker: breaths on the way up and one tired letter ("ekranında" only);
+    /// off, the letters just come up one after another.
     var tired = true
 
     func body(content: Content) -> some View {

@@ -80,6 +80,17 @@ public struct PairWidget: View {
     }
 }
 
+/// The small widget with one person's status: their name, the drawing, the word.
+public struct PersonWidget: View {
+    let tile: StatusTile
+    public init(_ tile: StatusTile) { self.tile = tile }
+    public var body: some View {
+        tile
+            .padding(7)
+            .background(WidgetSurface(cornerRadius: 26))
+    }
+}
+
 /// The small widget with one big serif number.
 public struct NumberWidget: View {
     let top: String

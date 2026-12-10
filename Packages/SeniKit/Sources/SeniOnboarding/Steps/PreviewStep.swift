@@ -9,13 +9,13 @@ import SwiftUI
 /// Its one job: "this is what my phone will look like, with them on it". So one object, the
 /// phone, and one thing happening at a time, named as it happens:
 ///  - the phone rises asleep, black glass;
-///  - "Kilit ekranında." it wakes: the big clock, their person in a widget beside it;
-///  - "Bildirimlerinde." the rest dims and one notification about what they picked drops in;
-///  - "Ana ekranında." it unlocks by itself and their widgets surface one after another
-///    (a widget turning through its contents shows, without a word, that one widget holds a
-///    whole group);
-///  - "Hep ekranında." the welcome's promise, kept; the way on arrives.
-/// The title is rewritten each time by the slides' pink full stop (see `NameRelay`). No
+///  - "Kilit ekranında." it wakes: the big clock, their person and their counters in the
+///    lock-screen widgets, and the notifications about what they picked drop in one by one;
+///  - "Ana ekranında." it unlocks by itself and a few widgets surface one after another (the
+///    small one turning through its contents shows, without a word, that one widget holds a
+///    whole group); the way on arrives.
+/// The title changes once only, from the lock screen to the home screen (Kaan 2026-12-09:
+/// more changes up top got confusing); rewritten by the slides' pink full stop. No
 /// chooser, no tabs: the story shows both screens. A tap anywhere jumps to the end; played
 /// once, coming back it is simply there.
 struct PreviewStep: View {
@@ -47,19 +47,15 @@ struct PreviewStep: View {
 
         var title: String {
             switch self {
-            case .asleep, .lock: String(localized: "Kilit ekranında.")
-            case .note: String(localized: "Bildirimlerinde.")
-            case .home: String(localized: "Ana ekranında.")
-            case .done: String(localized: "Hep ekranında.")
+            case .asleep, .lock, .note: String(localized: "Kilit ekranında.")
+            case .home, .done: String(localized: "Ana ekranında.")
             }
         }
 
         var line: String {
             switch self {
-            case .asleep, .lock: String(localized: "Telefonu eline aldığın an.")
-            case .note: String(localized: "Bir şey olduğunda, hemen.")
-            case .home: String(localized: "Her kilidi açışında.")
-            case .done: String(localized: "Seçtiklerin, ikinizin de telefonunda.")
+            case .asleep, .lock, .note: String(localized: "Telefonu eline aldığın an.")
+            case .home, .done: String(localized: "Her kilidi açışında.")
             }
         }
     }
@@ -67,7 +63,8 @@ struct PreviewStep: View {
     @State private var beat: Beat
     /// The screen's light, 0 asleep … 1.
     @State private var wake: Double
-    @State private var noteIn: Bool
+    /// How many notifications are in.
+    @State private var notesIn: Int
     /// How many home-screen widgets are in.
     @State private var widgetsIn: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -81,7 +78,7 @@ struct PreviewStep: View {
         playedBefore = played
         _beat = State(initialValue: played ? .done : .asleep)
         _wake = State(initialValue: played ? 1 : 0)
-        _noteIn = State(initialValue: played)
+        _notesIn = State(initialValue: played ? 9 : 0)
         _widgetsIn = State(initialValue: played ? 9 : 0)
     }
 
@@ -103,7 +100,7 @@ struct PreviewStep: View {
             GoButton("Hadi kuralım", action: model.goNext)
                 .opacity(beat == .done ? 1 : 0)
                 .allowsHitTesting(beat == .done)
-                .animation(Motion.ease(0.8).delay(beat == .done && !playedBefore ? 1.6 : 0), value: beat)
+                .animation(Motion.ease(0.8).delay(beat == .done && !playedBefore ? 0.8 : 0), value: beat)
         }
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded {
@@ -111,18 +108,6 @@ struct PreviewStep: View {
             finish()
         })
         .task { await play() }
-        .task {
-            // your tile lives on its own once the story is told (one thing at a time before)
-            if let first = myPlaces.first { place = first }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2.8))
-                let places = myPlaces
-                if beat == .done, places.count > 1 {
-                    let i = places.firstIndex(of: place) ?? -1
-                    withAnimation(Motion.ease(0.9)) { place = places[(i + 1) % places.count] }
-                }
-            }
-        }
     }
 
     // MARK: The story
@@ -136,15 +121,18 @@ struct PreviewStep: View {
         guard step(to: .lock) else { return }
         Haptics.softBeat()
         withAnimation(.easeOut(duration: 0.9)) { wake = 1 }
-        try? await Task.sleep(for: .seconds(3.0))
-        // the rest dims, the title turns, and the notification drops in
+        try? await Task.sleep(for: .seconds(2.2))
+        // the notifications drop in, oldest first, each on top of the last
         guard step(to: .note) else { return }
-        try? await Task.sleep(for: .seconds(1.3))
-        guard beat == .note else { return }
-        withAnimation(.spring(response: 0.55, dampingFraction: 0.84)) { noteIn = true }
-        Haptics.tick()
-        try? await Task.sleep(for: .seconds(2.4))
-        // it unlocks by itself; the widgets come one after another
+        for i in 0..<notes.count {
+            guard beat == .note, !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.84)) { notesIn = i + 1 }
+            Haptics.tick()
+            try? await Task.sleep(for: .seconds(0.9))
+        }
+        try? await Task.sleep(for: .seconds(1.4))
+        // it unlocks by itself; the title turns once the unlock has settled, while the widgets
+        // come one after another
         guard step(to: .home) else { return }
         try? await Task.sleep(for: .seconds(0.8))
         for i in 0..<homeWidgets.count {
@@ -153,7 +141,7 @@ struct PreviewStep: View {
             Haptics.tick()
             try? await Task.sleep(for: .seconds(0.6))
         }
-        try? await Task.sleep(for: .seconds(1.6))
+        try? await Task.sleep(for: .seconds(0.6))
         _ = step(to: .done)
     }
 
@@ -169,7 +157,7 @@ struct PreviewStep: View {
         Haptics.tick()
         withAnimation(Motion.ease(0.8)) {
             wake = 1
-            noteIn = true
+            notesIn = 9
             widgetsIn = 9
             beat = .done
         }
@@ -192,7 +180,8 @@ struct PreviewStep: View {
                 Text(verbatim: "Ag").hidden()
                 if beat > .asleep {
                     Text(beat.line)
-                        .id(beat)
+                        // keyed by the words: a beat that keeps the line doesn't fade it again
+                        .id(beat.line)
                         .transition(.opacity.animation(Motion.ease(0.6).delay(0.4)))
                 }
             }
@@ -239,87 +228,96 @@ struct PreviewStep: View {
         }
     }
 
-    /// The home screen, in real iPhone points (393 wide): their person on top (if they share
-    /// something live), then at most two small widgets side by side; a third group rides in
-    /// the second one, which turns through both.
+    /// The home screen, in real iPhone points (393 wide), few and to the point, and telling the
+    /// same moment as the lock screen (Kaan 2026-12-09: your own place turning beside their
+    /// sleep made no sense; you know where you are). One row: their person, as they are right
+    /// now (the same status as on the lock screen), and their first group of counters, turning
+    /// through what's in it. Without a live share, their first two groups.
     private var homeScreen: some View {
-        VStack(spacing: 22) {
+        HStack(spacing: 22) {
             if showsPair {
-                PairWidget(left: myTile, right: otherTile, height: 158)
-                    .frame(width: 338)
-                    .animation(Motion.ease(0.6), value: place)
+                PersonWidget(otherTile)
+                    .frame(width: 158, height: 158)
                     .modifier(Arrive(shown: widgetsIn > 0))
             }
-            HStack(spacing: 22) {
-                ForEach(Array(smallWidgets.enumerated()), id: \.offset) { i, list in
-                    GroupArtWidget(items: list.map { ($0, sample(for: $0)) })
-                        .frame(width: 158)
-                        .modifier(Arrive(shown: widgetsIn > i + (showsPair ? 1 : 0)))
-                }
+            ForEach(Array(smallWidgets.enumerated()), id: \.offset) { i, list in
+                GroupArtWidget(items: list.map { ($0, sample(for: $0)) })
+                    .frame(width: 158, height: 158)
+                    .modifier(Arrive(shown: widgetsIn > i + (showsPair ? 1 : 0)))
             }
-            .frame(width: 338, alignment: .leading)
-            Spacer(minLength: 0)
         }
+        .frame(width: 338, alignment: .leading)
         .padding(.top, 66)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    /// The small widgets: one per group, at most two (the third group joins the second).
+    /// The small widgets beside their person: one group (two without a live share).
     private var smallWidgets: [[Tracker]] {
-        let lists = homeGroups.map(\.1)
-        guard lists.count > 2 else { return lists }
-        return [lists[0], lists[1] + lists[2...].flatMap { $0 }]
+        Array(homeGroups.map(\.1).prefix(showsPair ? 1 : 2))
     }
 
     /// Everything that arrives on the home screen, in order.
     private var homeWidgets: [Int] { Array(0..<((showsPair ? 1 : 0) + smallWidgets.count)) }
 
-    /// iOS's lock screen, pared down: the date with an inline widget, the big clock, one row of
-    /// their widgets, and the one notification. While the notification arrives, the rest dims.
+    /// iOS's lock screen, full (Kaan 2026-12-09: "more on the lock screen"): the padlock, the
+    /// date with an inline widget, the big clock, a row of their widgets (their person and two
+    /// counters), the notifications about what they picked dropping in one by one, the
+    /// flashlight and the camera.
     private var lockScreen: some View {
-        let dim = beat == .note ? 0.32 : 1
-        return VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Palette.ink.opacity(0.85))
-                    .padding(.bottom, 8)
-                HStack(spacing: 7) {
-                    Text(Date.now, format: .dateTime.weekday(.abbreviated).day())
-                        .environment(\.locale, Locale(identifier: "tr_TR"))
-                    if let inline {
-                        Image(systemName: inline.symbol)
-                            .font(.system(size: 16, weight: .semibold))
-                        Text(verbatim: inline.text)
-                    }
+        VStack(spacing: 0) {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Palette.ink.opacity(0.85))
+                .padding(.bottom, 8)
+            HStack(spacing: 7) {
+                Text(Date.now, format: .dateTime.weekday(.abbreviated).day())
+                    .environment(\.locale, Locale(identifier: "tr_TR"))
+                if let inline {
+                    Image(systemName: inline.symbol)
+                        .font(.system(size: 16, weight: .semibold))
+                    Text(verbatim: inline.text)
                 }
-                .font(.system(size: 21, weight: .semibold))
-                .foregroundStyle(Palette.ink.opacity(0.78))
-                .lineLimit(1)
-                Text(verbatim: "9:41")
-                    .font(.system(size: 112, weight: .semibold))
-                    .tracking(-2)
-                    .foregroundStyle(Palette.ink.opacity(0.94))
-                    .shadow(color: kind.tint.glow.color.opacity(0.25), radius: 30)
-                    .padding(.top, -12)
-                HStack(spacing: 12) {
-                    lockWidget
-                    if let tracker = lockCircles.first {
-                        let circle = circleSample(for: tracker)
-                        LockCircle(symbol: circle.symbol, number: circle.number, unit: circle.unit, ring: circle.ring)
-                    }
+            }
+            .font(.system(size: 21, weight: .semibold))
+            .foregroundStyle(Palette.ink.opacity(0.78))
+            .lineLimit(1)
+            Text(verbatim: "9:41")
+                .font(.system(size: 112, weight: .semibold))
+                .tracking(-2)
+                .foregroundStyle(Palette.ink.opacity(0.94))
+                .shadow(color: kind.tint.glow.color.opacity(0.25), radius: 30)
+                .padding(.top, -12)
+            HStack(spacing: 12) {
+                lockWidget
+                ForEach(lockCircles) { tracker in
+                    let circle = circleSample(for: tracker)
+                    LockCircle(symbol: circle.symbol, number: circle.number, unit: circle.unit, ring: circle.ring)
                 }
-                .padding(.top, 2)
             }
-            .opacity(dim)
-            if let note = notes.first {
-                NoteCard(name: note.0, text: note.1, time: note.2, figure: kind.figure)
-                    .frame(width: 358 / 1.22)
-                    .scaleEffect(1.22)
-                    .frame(height: 56)
-                    .modifier(NoteArrive(shown: noteIn))
-                    .padding(.top, 44)
+            .padding(.top, 2)
+            VStack(spacing: 8) {
+                ForEach(Array(notes.enumerated()), id: \.offset) { index, note in
+                    NoteCard(name: note.0, text: note.1, time: note.2, figure: kind.figure)
+                        .frame(width: 358 / 1.22)
+                        .scaleEffect(1.22)
+                        .frame(height: 56)
+                        // newest on top: it arrives last
+                        .modifier(NoteArrive(shown: notesIn > notes.count - 1 - index))
+                }
             }
+            .padding(.top, 30)
             Spacer(minLength: 0)
+            HStack {
+                LockButton(symbol: "flashlight.off.fill")
+                Spacer()
+                LockButton(symbol: "camera.fill")
+            }
+            .padding(.horizontal, 46)
+            Capsule()
+                .fill(Palette.ink.opacity(0.85))
+                .frame(width: 140, height: 5)
+                .padding(.top, 20)
+                .padding(.bottom, 9)
         }
         .padding(.top, 52)
         .frame(maxWidth: .infinity)
@@ -628,6 +626,18 @@ private struct NoteArrive: ViewModifier {
 
 /// A round lock-screen widget: iOS's soft disc, a small symbol saying what it counts
 /// (heart = together, hourglass = until), the number, "gün"; optionally a ring filling up.
+/// The flashlight / camera buttons at the bottom of the lock screen.
+private struct LockButton: View {
+    let symbol: String
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 21, weight: .medium))
+            .foregroundStyle(Palette.ink.opacity(0.9))
+            .frame(width: 50, height: 50)
+            .background(Circle().fill(Palette.ink.opacity(0.1)))
+    }
+}
+
 private struct LockCircle: View {
     let symbol: String
     let number: String

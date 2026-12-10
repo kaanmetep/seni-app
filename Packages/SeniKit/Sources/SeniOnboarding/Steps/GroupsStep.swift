@@ -642,10 +642,18 @@ struct NameRelay: View, Animatable {
         (s.hasSuffix(".") ? String(s.dropLast()) : s).map(String.init)
     }
 
-    /// Seconds: a beat to turn, and a steady pace per letter both ways.
+    /// Seconds: a beat to turn, a steady pace per letter both ways, and the cooling at the end.
     static func duration(_ from: String, _ to: String) -> Double {
-        0.45 + 0.065 * Double(stem(from).count + stem(to).count)
+        0.8 + 0.065 * Double(stem(from).count + stem(to).count)
     }
+
+    /// The pen has written the last letter by here; the rest is the light settling, so the
+    /// handover to the resting name is seamless (Kaan 2026-12-09: a flicker at the change).
+    private var writeEnd: Double { turn + (1 - turn) * 0.8 }
+    /// 0 while writing … 1 once settled: the letters' pink and the pen's extra light go.
+    private var cool: Double { Self.ease((p - writeEnd) / (1 - writeEnd)) }
+    /// Both names measured: until then (the first frame) it draws the old name as it was.
+    private var measured: Bool { fromWidth > 0 && toWidth > 0 }
 
     /// The share of the time spent going back over the old name.
     private var turn: Double {
@@ -658,7 +666,7 @@ struct NameRelay: View, Animatable {
     /// Where the pen is, from the start of the line.
     private var pen: CGFloat {
         p < turn ? fromWidth * CGFloat(1 - Self.ease(p / turn))
-                 : toWidth * CGFloat(Self.ease((p - turn) / (1 - turn)))
+                 : toWidth * CGFloat(Self.ease((p - turn) / (writeEnd - turn)))
     }
 
     var body: some View {
@@ -670,14 +678,30 @@ struct NameRelay: View, Animatable {
             letters(Self.stem(to), mids: toMids, width: toWidth, writing: true)
                 .opacity(back ? 0 : 1)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { toWidth = $0 }
-            // the pen: the full stop, brighter while it moves
+            // the pen: the full stop, brighter while it moves, settling to the resting stop's
+            // own light (see `GroupWord.word`) as it comes to rest
             Text(verbatim: ".")
                 .foregroundStyle(tint.glow.color)
-                .shadow(color: tint.glow.color.opacity(0.95), radius: 9)
-                .shadow(color: tint.glow.color.opacity(0.5), radius: 3)
+                .shadow(color: tint.glow.color.opacity(0.95 - 0.4 * cool), radius: 9 - 3 * cool)
+                .shadow(color: tint.glow.color.opacity(0.5 * (1 - cool)), radius: 3)
                 .offset(x: pen)
         }
         .coordinateSpace(.named("relay"))
+        // the first frame, before the widths are known: exactly the old name at rest
+        .opacity(measured ? 1 : 0)
+        .overlay(alignment: .leading) {
+            if !measured {
+                HStack(spacing: 0) {
+                    // letter by letter, as the resting name is laid out
+                    ForEach(Array(Self.stem(from).enumerated()), id: \.offset) { _, letter in
+                        Text(verbatim: letter).foregroundStyle(Palette.ink)
+                    }
+                    Text(verbatim: ".")
+                        .foregroundStyle(tint.glow.color)
+                        .shadow(color: tint.glow.color.opacity(0.55), radius: 6)
+                }
+            }
+        }
     }
 
     private func letters(_ list: [String], mids: [Int: CGFloat], width: CGFloat, writing: Bool) -> some View {
@@ -686,9 +710,10 @@ struct NameRelay: View, Animatable {
                 let mid = mids[i] ?? width * (CGFloat(i) + 0.5) / CGFloat(max(list.count, 1))
                 // how far the pen is past this letter (going back: not yet reached it)
                 let past = pen - mid
-                let on = min(max(past / 10 + 0.5, 0), 1)
-                let heat = writing ? max(0, 1 - Double(past) / Double(max(width * 0.45, 1)))
-                                   : max(0, 1 - Double(past) / 24)
+                // a soft edge, so a letter comes and goes over a few frames, not in one
+                let on = min(max(past / 26 + 0.5, 0), 1)
+                let heat = (writing ? max(0, 1 - Double(past) / Double(max(width * 0.45, 1)))
+                                    : max(0, 1 - Double(past) / 24)) * (1 - cool)
                 Text(verbatim: letter)
                     .foregroundStyle(Palette.ink)
                     .overlay {

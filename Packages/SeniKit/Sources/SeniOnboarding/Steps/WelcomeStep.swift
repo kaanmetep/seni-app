@@ -685,7 +685,9 @@ private struct WallCollage: View {
     /// v16 (Kaan 2026-12-09): the status card, then the goals right under it, each surfacing and
     /// then its contents written in slowly; then the two counters ("Birlikte", "Kavuşmaya")
     /// simply surface.
-    private static let revealOrder = [0, 2, 1, 3]
+    /// v17 (Kaan 2026-12-09): the wide goals first, at the top; then the status card under it,
+    /// then the one counter beside that. Nothing else.
+    private static let revealOrder = [2, 0, 1]
     /// The cards whose contents are written in (the rest surface already filled).
     private static let written: Set<Int> = [0, 2]
     /// One at a time (Kaan): the next starts only once the last has settled, after a hair of rest.
@@ -728,7 +730,7 @@ private struct WallCollage: View {
         } - arriveEvery + arriveSettle
     }
     /// Which piece turns next: spread around the heart, never two neighbours in a row.
-    private static let turnOrder = [1, 2, 0, 3]
+    private static let turnOrder = [1, 2, 0]
 
     enum Kind {
         case medium, notification, days, ring, goal, inline
@@ -744,15 +746,15 @@ private struct WallCollage: View {
     /// widgets): straight widgets, on the screen of the phone the camera pulls back to.
     /// Only real home-screen things: no notification, no lock-screen line.
     private static let pieces: [Piece] = [
-        // row 1, clear of the island (Kaan: it touched the notch)
-        Piece(kind: .medium, x: -58, y: -128, w: 186, r: 0, depth: 0.3),
-        Piece(kind: .days, x: 109, y: -128, w: 84, r: 0, depth: 0.2),
-        // row 2; sharp, a little brighter: goals have to read at a glance (Kaan). Wide, the
-        // width of the row above (Kaan 2026-12-09: "the wide one is great, put it here too"),
-        // and as tall as before, so the icon keeps its air
-        Piece(kind: .goal, x: 0, y: -2.8, w: 302, r: 0, depth: 0.1, lift: 1.2),
-        // row 3: the seni icon on the left (WelcomeStep.iconAt), the countdown ring on the right
-        Piece(kind: .ring, x: 109, y: 104, w: 58, r: 0, depth: 0.15),
+        // row 2 (Kaan 2026-12-09: the wide goals on top, then "Evde" and one thing beside it,
+        // nothing else): the status card and the days together
+        Piece(kind: .medium, x: -58, y: 9.8, w: 186, r: 0, depth: 0.3),
+        Piece(kind: .days, x: 109, y: 9.8, w: 84, r: 0, depth: 0.2),
+        // row 1, clear of the island (Kaan: it touched the notch); sharp, a little brighter:
+        // goals have to read at a glance. Wide, the width of the row (Kaan: "the wide one is
+        // great, put it here too")
+        Piece(kind: .goal, x: 0, y: -110.7, w: 302, r: 0, depth: 0.1, lift: 1.2),
+        // row 3 is the seni icon on the left (WelcomeStep.iconAt)
     ]
 
     /// How visible a piece is in full light: fades with distance from the sign, a little with depth.

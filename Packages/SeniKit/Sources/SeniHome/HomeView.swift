@@ -142,19 +142,23 @@ public struct HomeView: View {
                 .padding(.top, 12)
                 .transition(.opacity.combined(with: .offset(y: -6)))
             }
-            TopicTabs(page: $page)
-                .padding(.top, 22)
-                .padding(.horizontal, 4)
-                .rise(1)
-            TabView(selection: $page) {
-                ForEach(TrackerGroup.allCases, id: \.self) { group in
-                    topic(group, snap)
-                        .tag(group)
-                }
+            // v3 (Kaan 2026-12-10): one calm page instead of four tabs (HomeDashboard.swift)
+            ScrollView(showsIndicators: false) {
+                HomeDashboard(
+                    snapshot: snap,
+                    onStatus: { sheet = .status },
+                    onSince: { sheet = .since },
+                    onReunion: { sheet = .reunion },
+                    onShareDistance: { Task { await model.startSharingDistance() } },
+                    onShareSteps: { Task { await model.startSharingSteps() } },
+                    onToggleGoal: { id in Task { await model.toggleGoalToday(id) } },
+                    onBump: { id in Task { await model.bump(id, delta: 1) } },
+                    onEdit: { sheet = .trackers }
+                )
+                .padding(.top, 18)
+                .padding(.bottom, 30)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .padding(.horizontal, -16)
-            .rise(2)
+            .refreshable { await model.refresh() }
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
